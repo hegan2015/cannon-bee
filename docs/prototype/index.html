@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>大炮打蜜蜂 · 交互原型</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: #0b0b12;
+    color: #cfd3e0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", monospace;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 20px;
+  }
+  h1 { font-size: 15px; font-weight: 500; letter-spacing: 3px; color: #6f7690; margin: 0; }
+  #stage { position: relative; }
+  canvas {
+    display: block; background: #000; border: 2px solid #232a3d;
+    border-radius: 4px; image-rendering: pixelated;
+  }
+  .hint { font-size: 12px; color: #5b6178; letter-spacing: 1px; }
+  .hint b { color: #c9a227; font-weight: 500; }
+  #side {
+    position: absolute; left: calc(100% + 18px); top: 0; width: 230px;
+    font-size: 12px; line-height: 1.75; color: #7b8299;
+  }
+  #side h2 { font-size: 11px; letter-spacing: 2px; color: #4a5068; margin: 0 0 6px; font-weight: 500; }
+  #side .row { display: flex; justify-content: space-between; border-bottom: 1px dashed #1d2333; }
+  #side .row span:last-child { color: #c9a227; }
+  #side .note { margin-top: 12px; color: #565d75; font-size: 11px; line-height: 1.6; }
+  @media (max-width: 900px) { #side { position: static; width: 100%; max-width: 448px; } }
+</style>
+</head>
+<body>
+<h1>大炮打蜜蜂 · 交互原型</h1>
+<div id="stage">
+  <canvas id="cv" width="224" height="256"></canvas>
+  <div id="side">
+    <h2>本局数据</h2>
+    <div class="row"><span>分数</span><span id="s-score">0</span></div>
+    <div class="row"><span>最高分</span><span id="s-hi">0</span></div>
+    <div class="row"><span>波次</span><span id="s-wave">1</span></div>
+    <div class="row"><span>剩余蜜蜂</span><span id="s-left">46</span></div>
+    <div class="row"><span>命数</span><span id="s-lives">3</span></div>
+    <div class="row"><span>俯冲中</span><span id="s-dive">0</span></div>
+    <h2 style="margin-top:14px">操作</h2>
+    <div class="row"><span>左右移动</span><span>← → / A D</span></div>
+    <div class="row"><span>开火</span><span>空格 / J</span></div>
+    <div class="row"><span>暂停</span><span>P</span></div>
+    <div class="row"><span>开始/重开</span><span>Enter</span></div>
+    <div class="note">
+      原型验证三件事：<br>
+      ① 单发子弹的节奏与憋屈感；<br>
+      ② 蜜蜂俯冲的压迫感与躲避空间；<br>
+      ③ 编队清扫的爽快度与分数反馈。
+    </div>
+  </div>
+</div>
+<div class="hint">按 <b>Enter</b> 开始 · <b>← →</b> 移动 · <b>空格</b> 开火 · <b>P</b> 暂停</div>
+
+<script>
+"use strict";
+
+// ============ 常量（与需求文档 §3 对应）============
+const W = 224, H = 256;
+const PLAYER_W = 16, PLAYER_H = 12;
+const BEE_W = 12, BEE_H = 10;
+const FLAG_W = 16, FLAG_H = 12;
+const BULLET_W = 2, BULLET_H = 8;
+
+const COL_GAP = 22, ROW_GAP = 18;
+const FORM_TOP = 34;          // 编队首行 y
+const FORM_CX = W / 2;        // 编队水平中心
+
+const PLAYER_SPEED = 150;
+const BULLET_SPEED = 420;
+const FIRE_COOLDOWN = 0.12;
+const RESPAWN_INVULN = 2.0;
+
+const DIVE_GAP_BY_LEFT = [ // [剩余数下限, 间隔秒]
+  [30, 1.8], [20, 1.3], [10, 0.9], [3, 0.6], [0, 0.25],
+];
+
+// 计分表（原版数据，需求 C8/C10）
+const SCORE = {
+  blue:   { form: 30,  dive: 60  },
+  purple: { form: 40,  dive: 80  },
+  red:    { form: 50,  dive: 100 },
+  flag:   { form: 60,  solo: 150, e1: 200, e2: 300, e2killed: 800 },
+};
+
+// ============ 状态 ============
+let state = "TITLE"; // TITLE | PLAYING | PAUSED | GAME_OVER
+let score = 0, hiScore = 0, wave = 1, lives = 3;
+let player, playerBullet, enemies, enemyBullets, particles;
+let diveTimer = 0, fireCooldown = 0, nextLifeAt = 7000;
+let invuln = 0, flagshipSilence = 0, respawnTimer = 0;
+let keys = { left: false, right: false };
+let lastDir = 0;
+let rngSeed = 20240601;
+let waveBanner = 0;
+
+function rand() { // 确定性 PRNG，便于复现
+  rngSeed = (rngSeed * 1103515245 + 12345) & 0x7fffffff;
+  return rngSeed / 0x7fffffff;
+}
+
+// ============ 编队构建（C2：2旗舰 + 6红 + 8紫 + 30蓝 = 46）============
+const LAYOUT = [
+  { type: "flag",   count: 2,  row: 0, spread: 3 },
+  { type: "red",    count: 6,  row: 1, spread: 6 },
+  { type: "purple", count: 8,  row: 2, spread: 7 },
+  { type: "blue",   count: 10, row: 3, spread: 8 },
+  { type: "blue",   count: 10, row: 4, spread: 8 },
+  { type: "blue",   count: 10, row: 5, spread: 8 },
+];
+
+function buildFormation(flagCount) {
+  const list = [];
+  LAYOUT.forEach((spec, rowIdx) => {
+    let n = spec.count;
+    if (spec.type === "flag") n = Math.min(flagCount || 2, 10);
+    // 居中排布：索引 i 的横向偏移 = (i - (n-1)/2) * COL_GAP
+    for (let i = 0; i < n; i++) {
+      const cx = FORM_CX + (i - (n - 1) / 2) * COL_GAP;
+      const cy = FORM_TOP + spec.row * ROW_GAP;
+      list.push(makeEnemy(spec.type, cx, cy, spec.row, i));
+    }
+  });
+  return list;
+}
+
+function makeEnemy(type, x, y, row, col) {
+  const isFlag = type === "flag";
+  return {
+    type, x, y,
+    sx: x, sy: y,          // 槽位（编队原位）
+    row, col,
+    w: isFlag ? FLAG_W : BEE_W,
+    h: isFlag ? FLAG_H : BEE_H,
+    state: "FORMATION",     // FORMATION | DIVING | RETURNING
+    diveT: 0, diveDir: 1, divePhase: rand() * 6.28,
+    fireTimer: 0.9 + rand() * 0.7,
+    escorts: 0,
+    alive: true,
+    wiggle: rand() * 6.28,
+  };
+}
+
+// ============ 初始化 ============
+function newGame() {
+  score = 0; wave = 1; lives = 3; nextLifeAt = 7000;
+  startWave(true);
+  state = "PLAYING";
+}
+
+function startWave(first) {
+  enemies = buildFormation(2);
+  enemyBullets = [];
+  particles = [];
+  playerBullet = null;
+  player = { x: W / 2, y: H - 28, w: PLAYER_W, h: PLAYER_H };
+  diveTimer = 1.2;
+  invuln = first ? 0 : 1.5;
+  respawnTimer = 0;
+  flagshipSilence = 0;
+  fireCooldown = 0;
+  updateHud();
+}
+
+// ============ 输入 ============
+window.addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if ([" ", "arrowleft", "arrowright", "arrowup", "arrowdown"].includes(k)) e.preventDefault();
+
+  if (k === "enter") {
+    if (state === "TITLE" || state === "GAME_OVER") newGame();
+  }
+  if (k === "p" || k === "escape") {
+    if (state === "PLAYING") state = "PAUSED";
+    else if (state === "PAUSED") state = "PLAYING";
+  }
+  if (k === "arrowleft" || k === "a") { keys.left = true; lastDir = -1; }
+  if (k === "arrowright" || k === "d") { keys.right = true; lastDir = 1; }
+  if (k === " " || k === "j" || k === "k") tryFire();
+});
+window.addEventListener("keyup", (e) => {
+  const k = e.key.toLowerCase();
+  if (k === "arrowleft" || k === "a") keys.left = false;
+  if (k === "arrowright" || k === "d") keys.right = false;
+});
+
+function tryFire() {
+  if (state !== "PLAYING") return;
+  if (playerBullet) return;      // C4：同屏仅 1 发
+  if (fireCooldown > 0) return;
+  playerBullet = { x: player.x, y: player.y - player.h / 2 - BULLET_H, w: BULLET_W, h: BULLET_H };
+  fireCooldown = FIRE_COOLDOWN;
+}
+
+// ============ 逻辑更新 ============
+function update(dt) {
+  if (state !== "PLAYING") return;
+
+  fireCooldown = Math.max(0, fireCooldown - dt);
+  if (invuln > 0) invuln -= dt;
+  if (flagshipSilence > 0) flagshipSilence -= dt;
+
+  // ---- 玩家移动（C3：只能左右）----
+  let dir = 0;
+  if (keys.left && keys.right) dir = lastDir;
+  else if (keys.left) dir = -1;
+  else if (keys.right) dir = 1;
+  player.x += dir * PLAYER_SPEED * dt;
+  player.x = Math.max(player.w / 2, Math.min(W - player.w / 2, player.x));
+
+  // ---- 玩家子弹 ----
+  if (playerBullet) {
+    playerBullet.y -= BULLET_SPEED * dt;
+    if (playerBullet.y + playerBullet.h < 0) playerBullet = null; // 飞出顶部即释放
+  }
+
+  // ---- 俯冲调度（C12）----
+  const aliveCount = enemies.filter(e => e.alive).length;
+  if (aliveCount <= 2) {
+    // 残局：全员连续俯冲
+    enemies.forEach(e => { if (e.alive && e.state === "FORMATION") startDive(e); });
+  } else {
+    diveTimer -= dt;
+    if (diveTimer <= 0) {
+      diveTimer = diveGapFor(aliveCount);
+      const diving = enemies.filter(e => e.alive && e.state === "DIVING").length;
+      const cap = aliveCount < 20 ? 3 : 2;
+      if (diving < cap) {
+        const cands = enemies.filter(e => e.alive && e.state === "FORMATION");
+        if (cands.length) {
+          // 旗舰俯冲概率低（约 1/5）
+          let pick;
+          if (rand() < 0.2) {
+            const flags = cands.filter(e => e.type === "flag");
+            pick = flags.length ? flags[Math.floor(rand() * flags.length)]
+                                : cands[Math.floor(rand() * cands.length)];
+          } else {
+            const nonFlag = cands.filter(e => e.type !== "flag");
+            pick = nonFlag.length ? nonFlag[Math.floor(rand() * nonFlag.length)]
+                                  : cands[Math.floor(rand() * cands.length)];
+          }
+          startDive(pick);
+        }
+      }
+    }
+  }
+
+  // ---- 敌人状态机 ----
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    e.wiggle += dt * 3;
+
+    if (e.state === "DIVING") {
+      e.diveT += dt;
+      // 曲线俯冲：先向外摆再朝玩家收拢
+      const t = e.diveT;
+      const targetX = player.x;
+      e.x += Math.sin(t * 2.2 + e.divePhase) * 46 * dt + (targetX - e.x) * 0.9 * dt;
+      e.y += (78 + wave * 3) * dt;
+
+      // 俯冲中开火（C7）
+      if (flagshipSilence <= 0) {
+        e.fireTimer -= dt;
+        if (e.fireTimer <= 0 && e.y < H - 70) {
+          e.fireTimer = 0.9 + rand() * 0.7;
+          enemyBullets.push({ x: e.x, y: e.y + e.h / 2, w: 2, h: 7, vy: 150 + wave * 4 });
+        }
+      }
+
+      // 离开屏幕 → RETURNING（C6）
+      if (e.y > H + 20 || e.x < -30 || e.x > W + 30) {
+        e.state = "RETURNING";
+        e.x = Math.max(20, Math.min(W - 20, e.sx));
+        e.y = -20;
+        e.diveT = 0;
+        // 旗舰俯冲结束，清护卫计数
+        if (e.type === "flag") e.escorts = 0;
+      }
+    } else if (e.state === "RETURNING") {
+      // 飞回槽位
+      const dx = e.sx - e.x, dy = e.sy - e.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 3) {
+        e.x = e.sx; e.y = e.sy; e.state = "FORMATION";
+        e.fireTimer = 0.9 + rand() * 0.7;
+      } else {
+        const sp = 90 * dt;
+        e.x += dx / dist * sp;
+        e.y += dy / dist * sp;
+      }
+    } else {
+      // 编队中：轻微上下浮动
+      e.y = e.sy + Math.sin(e.wiggle) * 1.2;
+    }
+  }
+
+  // ---- 敌人子弹 ----
+  for (const b of enemyBullets) {
+    b.y += b.vy * dt;
+  }
+  enemyBullets = enemyBullets.filter(b => b.y < H + 10);
+
+  // ---- 玩家子弹 vs 敌人 ----
+  if (playerBullet) {
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      if (hit(playerBullet, e)) {
+        killEnemy(e);
+        playerBullet = null;   // C4：命中即释放子弹
+        break;
+      }
+    }
+  }
+
+  // ---- 敌机撞玩家 / 敌弹打玩家（C15）----
+  if (invuln <= 0 && respawnTimer <= 0) {
+    let died = false;
+    const pbox = { x: player.x - player.w / 2, y: player.y - player.h / 2, w: player.w, h: player.h };
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      if (boxHit(pbox, { x: e.x - e.w / 2, y: e.y - e.h / 2, w: e.w, h: e.h })) { died = true; break; }
+    }
+    if (!died) {
+      for (const b of enemyBullets) {
+        if (boxHit(pbox, { x: b.x - b.w / 2, y: b.y, w: b.w, h: b.h })) { died = true; break; }
+      }
+    }
+    if (died) playerDie();
+  }
+
+  if (respawnTimer > 0) {
+    respawnTimer -= dt;
+    if (respawnTimer <= 0) {
+      player.x = W / 2;
+      invuln = RESPAWN_INVULN;
+    }
+  }
+
+  // ---- 波次清空 ----
+  if (enemies.every(e => !e.alive) && waveBanner <= 0) {
+    wave++;
+    startWave(false);
+  }
+
+  // ---- 奖励命（C16）----
+  if (score >= nextLifeAt) {
+    lives++;
+    nextLifeAt += 7000;
+  }
+
+  updateHud();
+}
+
+function diveGapFor(aliveCount) {
+  for (const [min, gap] of DIVE_GAP_BY_LEFT) {
+    if (aliveCount > min) return gap;
+  }
+  return 0.25;
+}
+
+function startDive(e) {
+  if (e.state !== "FORMATION") return;
+  e.state = "DIVING";
+  e.diveT = 0;
+  e.diveDir = e.x < W / 2 ? -1 : 1;
+  // 旗舰带护卫（C9：最多 2 只红蜂）
+  if (e.type === "flag") {
+    const reds = enemies.filter(o => o.alive && o.type === "red" && o.state === "FORMATION");
+    e.escorts = Math.min(2, reds.length);
+    reds.slice(0, e.escorts).forEach(r => {
+      r.state = "DIVING"; r.diveT = 0; r.divePhase = e.divePhase; r.escorts = 0;
+    });
+  }
+}
+
+function killEnemy(e) {
+  const diving = e.state === "DIVING";
+  let pts;
+
+  if (e.type === "flag") {
+    if (!diving) {
+      pts = SCORE.flag.form;
+    } else {
+      // C10：按击落瞬间护卫存活数结算
+      const aliveEscorts = e.escorts;
+      if (aliveEscorts === 0) pts = SCORE.flag.solo;
+      else if (aliveEscorts === 1) pts = SCORE.flag.e1;
+      else pts = SCORE.flag.e2;
+      // 护卫全灭后再击落 → 800（原型用简化判定：无护卫存活且曾是 2 护卫编组）
+      if (aliveEscorts === 0 && e.hadEscorts === 2) pts = SCORE.flag.e2killed;
+      flagshipSilence = 2.0;  // C11：其他俯冲者停火
+    }
+  } else {
+    pts = SCORE[e.type][diving ? "dive" : "form"];
+  }
+
+  // 护卫被击落时，减少旗舰计数
+  if (e.type === "red") {
+    enemies.forEach(f => {
+      if (f.alive && f.type === "flag" && f.state === "DIVING" && f.escorts > 0) f.escorts--;
+    });
+  }
+
+  e.alive = false;
+  score += pts;
+  if (score > hiScore) hiScore = score;
+  spawnBurst(e.x, e.y, e.type);
+}
+
+function playerDie() {
+  lives--;
+  spawnBurst(player.x, player.y, "player");
+  if (lives <= 0) {
+    state = "GAME_OVER";
+  } else {
+    respawnTimer = 1.5;
+  }
+}
+
+function spawnBurst(x, y, type) {
+  const color = { blue: "#3d7cf5", purple: "#b04fd8", red: "#e8443a", flag: "#f0d040", player: "#7cf05a" }[type] || "#fff";
+  for (let i = 0; i < 10; i++) {
+    const a = rand() * Math.PI * 2, s = 30 + rand() * 60;
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5, color });
+  }
+}
+
+function hit(b, e) {
+  return b.x + b.w > e.x - e.w / 2 && b.x < e.x + e.w / 2 &&
+         b.y + b.h > e.y - e.h / 2 && b.y < e.y + e.h / 2;
+}
+function boxHit(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+// ============ 渲染 ============
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+
+function draw() {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, W, H);
+
+  if (state === "TITLE") { drawTitle(); return; }
+
+  drawStars();
+  drawHud();
+
+  // 敌人
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    drawEnemy(e);
+  }
+
+  // 玩家子弹
+  if (playerBullet) {
+    ctx.fillStyle = "#f5f5f5";
+    ctx.fillRect(Math.round(playerBullet.x), Math.round(playerBullet.y), BULLET_W, BULLET_H);
+  }
+
+  // 敌弹
+  ctx.fillStyle = "#f0d040";
+  for (const b of enemyBullets) {
+    ctx.fillRect(Math.round(b.x), Math.round(b.y), b.w, b.h);
+  }
+
+  // 玩家
+  if (respawnTimer <= 0 && (invuln <= 0 || Math.floor(performance.now() / 80) % 2 === 0)) {
+    drawPlayer();
+  }
+
+  // 粒子
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / 0.5);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+  }
+  ctx.globalAlpha = 1;
+
+  if (state === "PAUSED") overlayText("暂停", "按 P 继续");
+  if (state === "GAME_OVER") overlayText("GAME OVER", "分数 " + score + " · 按 Enter 重开");
+}
+
+let starField = null;
+function drawStars() {
+  if (!starField) {
+    starField = [];
+    for (let i = 0; i < 40; i++) {
+      starField.push({ x: Math.floor(rand() * W), y: Math.floor(rand() * H), s: rand() < 0.3 ? 2 : 1 });
+    }
+  }
+  ctx.fillStyle = "#2a3048";
+  for (const s of starField) ctx.fillRect(s.x, s.y, s.s, s.s);
+}
+
+function drawHud() {
+  // FC 风格：顶部左侧 SCORE，右侧 HI-SCORE
+  ctx.fillStyle = "#e8e8e8";
+  ctx.font = "8px monospace";
+  ctx.textAlign = "left";
+  ctx.fillText("SCORE", 4, 9);
+  ctx.fillText(String(score).padStart(5, "0"), 4, 19);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f0d040";
+  ctx.fillText("HI-SCORE", W / 2, 9);
+  ctx.fillText(String(hiScore).padStart(5, "0"), W / 2, 19);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#e8e8e8";
+  ctx.fillText("WAVE", W - 4, 9);
+  ctx.fillText(String(wave), W - 4, 19);
+
+  // 命数：底部左侧小图标
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#7cf05a";
+  for (let i = 0; i < Math.min(lives, 5); i++) {
+    const x = 4 + i * 12;
+    ctx.fillRect(x, H - 9, 8, 2);
+    ctx.fillRect(x + 3, H - 11, 2, 6);
+  }
+  ctx.textAlign = "left";
+}
+
+function drawPlayer() {
+  const x = Math.round(player.x), y = Math.round(player.y);
+  ctx.fillStyle = "#7cf05a";
+  // 土炮台造型：底座 + 炮口
+  ctx.fillRect(x - 8, y, 16, 4);      // 底座
+  ctx.fillRect(x - 2, y - 6, 4, 6);   // 炮身
+  ctx.fillRect(x - 3, y - 7, 6, 2);
+  ctx.fillStyle = "#c8ff9e";
+  ctx.fillRect(x - 1, y - 8, 2, 2);
+}
+
+const BEE_COLOR = { blue: "#3d7cf5", purple: "#b04fd8", red: "#e8443a", flag: "#f0d040" };
+
+function drawEnemy(e) {
+  const x = Math.round(e.x), y = Math.round(e.y);
+  const c = BEE_COLOR[e.type];
+
+  if (e.type === "flag") {
+    // 旗舰：更宽，带金色轮廓
+    ctx.fillStyle = c;
+    ctx.fillRect(x - 8, y - 4, 16, 8);
+    ctx.fillRect(x - 4, y - 6, 8, 2);
+    ctx.fillRect(x - 6, y + 4, 4, 2);
+    ctx.fillRect(x + 2, y + 4, 4, 2);
+    ctx.fillStyle = "#fff8c0";
+    ctx.fillRect(x - 3, y - 2, 2, 2);
+    ctx.fillRect(x + 1, y - 2, 2, 2);
+    // 翅膀扇动
+    const f = Math.floor(e.wiggle * 4) % 2;
+    ctx.fillStyle = "#9a7c10";
+    if (f) { ctx.fillRect(x - 10, y - 2, 3, 6); ctx.fillRect(x + 7, y - 2, 3, 6); }
+    else   { ctx.fillRect(x - 10, y, 3, 4);     ctx.fillRect(x + 7, y, 3, 4); }
+  } else {
+    // 蜜蜂：身体 + 条纹 + 翅膀
+    ctx.fillStyle = c;
+    ctx.fillRect(x - 5, y - 3, 10, 6);   // 身体
+    ctx.fillRect(x - 3, y - 5, 6, 2);    // 头
+    ctx.fillRect(x - 6, y + 3, 3, 2);    // 尾左
+    ctx.fillRect(x + 3, y + 3, 3, 2);    // 尾右
+    // 深色条纹
+    ctx.fillStyle = "#101418";
+    ctx.fillRect(x - 1, y - 3, 2, 6);
+    // 眼睛
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(x - 3, y - 4, 1, 1);
+    ctx.fillRect(x + 2, y - 4, 1, 1);
+    // 翅膀
+    const f = Math.floor(e.wiggle * 4) % 2;
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    if (f) { ctx.fillRect(x - 8, y - 1, 3, 4); ctx.fillRect(x + 5, y - 1, 3, 4); }
+    else   { ctx.fillRect(x - 8, y + 1, 3, 2); ctx.fillRect(x + 5, y + 1, 3, 2); }
+  }
+
+  // 俯冲中加一点高亮，便于识别威胁
+  if (e.state === "DIVING") {
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = c;
+    ctx.fillRect(x - 7, y - 7, 14, 14);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawTitle() {
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f0d040";
+  ctx.font = "16px monospace";
+  ctx.fillText("GALAXIAN", W / 2, 90);
+  ctx.font = "8px monospace";
+  ctx.fillStyle = "#8f96ad";
+  ctx.fillText("大炮打蜜蜂", W / 2, 108);
+
+  // 演示编队
+  ctx.fillStyle = "#3d7cf5";
+  for (let r = 0; r < 3; r++)
+    for (let i = 0; i < 8; i++)
+      ctx.fillRect(W / 2 - 66 + i * COL_GAP - 5, 130 + r * ROW_GAP - 3, 10, 6);
+
+  ctx.fillStyle = "#f0d040";
+  const blink = Math.floor(performance.now() / 500) % 2 === 0;
+  if (blink) ctx.fillText("PRESS ENTER", W / 2, 210);
+  ctx.fillStyle = "#565d75";
+  ctx.fillText("← → 移动    空格 开火", W / 2, 232);
+}
+
+function overlayText(a, b) {
+  ctx.fillStyle = "rgba(0,0,0,0.72)";
+  ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f0d040";
+  ctx.font = "14px monospace";
+  ctx.fillText(a, W / 2, H / 2 - 6);
+  ctx.font = "8px monospace";
+  ctx.fillStyle = "#cfd3e0";
+  ctx.fillText(b, W / 2, H / 2 + 14);
+}
+
+function updateHud() {
+  document.getElementById("s-score").textContent = score;
+  document.getElementById("s-hi").textContent = hiScore;
+  document.getElementById("s-wave").textContent = wave;
+  document.getElementById("s-left").textContent = enemies.filter(e => e.alive).length;
+  document.getElementById("s-lives").textContent = lives;
+  document.getElementById("s-dive").textContent = enemies.filter(e => e.alive && e.state === "DIVING").length;
+}
+
+// ============ 主循环 ============
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  update(dt);
+  // 粒子衰减
+  for (const p of particles || []) {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+  }
+  particles = (particles || []).filter(p => p.life > 0);
+
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// 初始化为标题态
+enemies = []; enemyBullets = []; particles = []; player = { x: W / 2, y: H - 28, w: PLAYER_W, h: PLAYER_H };
+playerBullet = null;
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

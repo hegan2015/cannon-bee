@@ -1,0 +1,31 @@
+package model;
+
+/**
+ * 供 UI 播放音效的事件。model 不认识 audio，只登记事件，由 UI 每帧 drain。
+ *
+ * <p>好处：音效设备不可用时内核照常运行，事件序列本身还能被自测断言。
+ */
+public enum GameEvent {
+    PLAYER_FIRE,
+    PLAYER_DIE,
+    ENEMY_FIRE,
+    ENEMY_HIT,
+    /** 有普通敌人脱队俯冲（每帧最多登记一次，残局全员出击也不叠音）。 */
+    ENEMY_DIVE,
+    /** 旗舰脱队俯冲：声音要比普通蜂更重（旗舰是最高价值威胁）。 */
+    FLAGSHIP_DIVE,
+    FLAGSHIP_HIT,
+    WAVE_CLEAR,
+    BONUS_LIFE,
+    GAME_OVER,
+    /**
+     * 背景低音节拍。
+     *
+     * <p>原版 Galaxian 没有旋律性 BGM，但有一记不断重复的低音"呼吸"，
+     * 并随波次推进逐渐加快——它是紧张感的来源，也是"这一局还在进行中"的听觉锚点。
+     *
+     * <p>由内核按节奏登记（而非 UI 自己起定时器），这样节奏快慢受波次控制，
+     * 且能在无头环境断言"波次越高，节拍间隔越短"。
+     */
+    BASS_PULSE
+}

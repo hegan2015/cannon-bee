@@ -1,0 +1,193 @@
+package audio;
+
+/**
+ * 面向游戏的音效入口：把 {@link SoundSynth} 包成"发射后不管"的异步调用。
+ *
+ * <p><b>为什么必须异步</b>：{@code SourceDataLine.write} 是阻塞调用，
+ * 一段 200ms 的音效会让主循环卡 200ms，直接掉帧、手感崩坏。
+ * 这里用单线程执行器排队播放，游戏逻辑永不被音频设备拖慢。
+ *
+ * <p>没有音频设备时 {@link SoundSynth#available()} 为 false，
+ * 所有方法空转，不会有任何线程或资源开销。
+ */
+public final class SoundPlayer implements AutoCloseable {
+
+    private final SoundSynth synth;
+    private final java.util.concurrent.ExecutorService pool;
+    /** 静音开关：为 true 时所有音效空转，但音频线程照常存在（切换即时生效）。 */
+    private volatile boolean muted;
+
+    public SoundPlayer() {
+        this.synth = new SoundSynth();
+        this.pool = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "sound");
+            t.setDaemon(true);   // 守护线程：绝不阻止 JVM 退出
+            return t;
+        });
+    }
+
+    /** 玩家开火：短促上扬。 */
+    public void fire() {
+        submit(() -> synth.tone(880, 45, 0.20, 1.6));
+    }
+
+    /** 敌人开火：低沉短音。 */
+    public void enemyFire() {
+        submit(() -> synth.tone(320, 60, 0.14, 0.8));
+    }
+
+    /**
+     * 普通蜜蜂脱队俯冲：<b>八度和弦</b>下坠（试听台 F6，加长到 1300ms）。
+     *
+     * <p><b>迭代过程</b>（试玩反馈驱动，每版都由用户试听后指定）：
+     * <ol>
+     *   <li>150ms 纯下滑音 —— "有渐变、比较长"，但没颤音</li>
+     *   <li>55ms 定频 —— 太短，丢了原版标志性的颤音</li>
+     *   <li>170ms 颤音 —— 有颤音，但"声音要长"</li>
+     *   <li>900ms 单音长颤音（试听台 D14）—— 长度和颤音都对了</li>
+     *   <li>五度和弦 380+570 —— 音色变厚</li>
+     *   <li>本版：用户指定 <b>F6 八度和弦</b>（200+400 → 100+200）并加长</li>
+     * </ol>
+     *
+     * <p><b>与蜂王如何区分</b>（这是本节最关键的设计约束）：
+     * 蜂王 = F7 三连警报 + F5 <b>拍频</b>（300+318，两音相差 18Hz，产生嗡鸣抖动）。
+     * 小蜂 = F6 <b>八度</b>（200+400，比例 2.0，和谐厚实）。
+     * 两者音程关系不同（拍频 vs 八度），听感是"嗡鸣"与"和弦"两种质地；
+     * 再叠加时长差异（小蜂 1300ms 单段 vs 蜂王 1860ms 两段），不会混淆。
+     *
+     * <p>下坠倍率 0.5：200→100Hz、400→200Hz，整体下沉一个八度，
+     * 保留"从高处压下来"的坠落感。不加颤音（参数 0, 0）——八度本身
+     * 已有足够厚度，再颤会糊成一团。
+     */
+    public void enemyDive() {
+        submit(() -> synth.toneMix(new double[]{200, 400}, 1300, 0.14, 0.5, 0, 0));
+    }
+
+    /**
+     * 旗舰（蜂王）脱队俯冲：<b>三连警报 + 加长拍频嗡鸣下坠</b>。
+     *
+     * <p><b>演化过程</b>：
+     * <ol>
+     *   <li>先与普通蜂共用 toneVibrato —— 只是频率低一点，听不出是蜂王</li>
+     *   <li>改为八度和弦（F6）—— 音色区分开了，但用户觉得还不够醒目</li>
+     *   <li>本版：由用户直接指定，取试听台 <b>F7 + F5</b> 两段组合</li>
+     * </ol>
+     *
+     * <p><b>为什么是 F7 + F5 顺序两段</b>：
+     * <ul>
+     *   <li><b>F7 三连警报</b>（220→330→440 升调，共 460ms）：上行递进的
+     *       "滴滴滴"，作用是<b>先声夺人</b>——蜂王还没下来就先把注意力拽过去。</li>
+     *   <li><b>F5 拍频下坠</b>（300+318 → 200+212，加长至 1400ms）：两个相近
+     *       频率差出 18Hz 拍频，产生嗡鸣般的抖动，配合整体下坠营造"重型物体
+     *       压下来"的压迫感。</li>
+     * </ul>
+     * 合起来是"先警报、后压近"的两段式，流程上和普通蜂的单段啸叫完全不同，
+     * 玩家能听出「大的要来了」。
+     *
+     * <p><b>时长</b>：460 + 1400 = 1860ms。按用户要求 F5 段由 900ms 加长至
+     * 1400ms（普通蜂是 900ms 单段）。
+     *
+     * <p>参数来源：{@code SoundLab} 试听台 F7 / F5 候选，由用户指定组合。
+     */
+    public void flagshipDive() {
+        submit(() -> {
+            // 第一段：三连警报升调（F7），先声夺人
+            synth.tone(220, 130, 0.22, 1.0);
+            synth.tone(330, 130, 0.22, 1.0);
+            synth.tone(440, 200, 0.22, 1.0);
+            // 第二段：拍频下坠嗡鸣（F5），加长到 1400ms
+            synth.toneMix(new double[]{300, 318}, 1400, 0.20, 0.667, 0, 0);
+        });
+    }
+
+    /**
+     * 击落旗舰：重低音爆 + 加长噪声，明显区别于普通蜂的单声爆。
+     *
+     * <p>此前 {@code GameEvent.FLAGSHIP_HIT} 一直被 UI 静默丢弃（无对应 case），
+     * 打掉旗舰几乎听不出差别。旗舰是最高价值目标，必须给足反馈。
+     */
+    public void flagshipDie() {
+        submit(() -> {
+            synth.tone(190, 200, 0.32, 0.45);
+            synth.noise(260, 0.38);
+        });
+    }
+
+    /** 击落敌人：噪声爆。 */
+    public void enemyDie() {
+        submit(() -> synth.noise(90, 0.30));
+    }
+
+    /** 玩家阵亡：长下滑音。 */
+    public void playerDie() {
+        submit(() -> {
+            // 大炮被炸毁：必须是全游戏最重的一声。三层叠加：
+            // 1) 低频闷响——爆炸的本体，"咚"
+            synth.tone(220, 420, 0.34, 0.35);
+            // 2) 碎片噪声——时长和音量都远超敌人爆炸（90ms/0.30）
+            synth.noise(420, 0.34);
+            // 3) 下滑哀鸣——"完蛋了"的提示音，压在心口
+            synth.tone(300, 380, 0.22, 0.18);
+        });
+    }
+
+    /** 过关：上行三音。 */
+    public void waveClear() {
+        submit(() -> {
+            synth.tone(523, 90, 0.22, 1.0);
+            synth.tone(659, 90, 0.22, 1.0);
+            synth.tone(784, 130, 0.22, 1.0);
+        });
+    }
+
+    /** 奖励命：明亮双音。 */
+    public void bonusLife() {
+        submit(() -> {
+            synth.tone(1046, 80, 0.20, 1.0);
+            synth.tone(1568, 120, 0.20, 1.0);
+        });
+    }
+
+    /**
+     * 背景低音"呼吸"：一记很短的 55Hz 闷响。
+     *
+     * <p><b>为什么是 55Hz</b>：接近人耳低频下限的低音，听感更接近"胸腔震动"
+     * 而不是"听到一个音符"。它的作用不是好听的旋律，而是节奏锚点——
+     * 让玩家在瞄准的间隙也感到时间在推进。
+     *
+     * <p><b>为什么要短（75ms）</b>：这个音每 0.5~1 秒响一次，全程循环。
+     * 单次时长一长就会和前一次叠在播放线程里，节拍越跑越糊。
+     * 75ms 远小于最短间隔 450ms，绝对不会叠。
+     *
+     * <p>音量 0.10 是全游戏最低：它是背景层，任何一声真实音效都必须压过它。
+     */
+    public void bassPulse() {
+        submit(() -> synth.tone(55, 75, 0.10, 1.0));
+    }
+
+    private void submit(Runnable r) {
+        if (muted) return;
+        if (!synth.available()) return;
+        try {
+            pool.submit(r);
+        } catch (Throwable ignored) {
+            // 执行器已关闭等情况：忽略即可，音效不是关键路径
+        }
+    }
+
+    /** 切换静音，返回切换后的状态（true = 已静音）。 */
+    public boolean toggleMute() {
+        muted = !muted;
+        return muted;
+    }
+
+    public boolean isMuted() {
+        return muted;
+    }
+
+    @Override
+    public void close() {
+        pool.shutdownNow();
+        synth.close();
+    }
+}

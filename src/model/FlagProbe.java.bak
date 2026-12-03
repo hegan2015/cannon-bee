@@ -1,0 +1,21 @@
+package model;
+
+/** 一次性探针：统计旗舰/普通蜂俯冲频次（验证 FLAG_DIVE_CHANCE 效果）。 */
+public final class FlagProbe {
+    public static void main(String[] a) {
+        for (long seed : new long[]{1, 42, 777, 2024}) {
+            int flagDives = 0, normalDives = 0;
+            World w = new World(seed);
+            w.startGame();
+            for (int i = 0; i < 60 * 60; i++) {
+                w.step(1.0 / 60, Input.none());
+                for (GameEvent ev : w.drainEvents()) {
+                    if (ev == GameEvent.FLAGSHIP_DIVE) flagDives++;
+                    else if (ev == GameEvent.ENEMY_DIVE) normalDives++;
+                }
+            }
+            System.out.printf("种子=%d 60s内 旗舰俯冲=%d 普通蜂俯冲=%d%n",
+                    seed, flagDives, normalDives);
+        }
+    }
+}

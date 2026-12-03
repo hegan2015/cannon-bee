@@ -1,0 +1,36 @@
+# 编译产物
+out/
+probe/out/
+*.class
+
+# 运行时依赖
+lib/
+
+# 运行时状态与日志
+.highscore
+*.log
+
+# 补丁脚本的中间备份
+.rewrite-backup/
+
+# 一次性检索取证：MAME 源码 / GitHub API / 目录列表转储，共 3.4MB。
+# 结论已整理进 docs 与 probe/SOUND_ROM_FINDINGS.md，原始转储不入库。
+probe-galaxian*
+probe-gh-*
+probe-namco-*
+probe-gitee*
+probe-dev-*
+probe-repo-*
+probe-rev-*
+probe-mame-*
+
+# 一次性改写/探针脚本（过程产物，非构建依赖）。tools/ 下全是这类临时脚本。
+patch_*.py
+probe_*.py
+tools/
+
+# 系统与编辑器
+.DS_Store
+.idea/
+*.iml
+.vscode/
