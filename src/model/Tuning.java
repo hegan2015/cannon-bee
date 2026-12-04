@@ -156,18 +156,55 @@ public final class Tuning {
     public static final double LOOP_DURATION = 0.8;
 
     /**
-     * 走完离队弧后触发回环的概率。
+     * 每次俯冲「翻不翻跟头」的概率：随波次递增，封顶。
      *
-     * <p>原版并非每只都翻——{@code $0F79} 要求「屏幕中部上下都有余量」才翻，
-     * 屏幕上部刚离队的和已经贴近玩家的都不翻。再用这个概率让同一波里
-     * 只有一部分蜜蜂翻，避免整队集体转圈（那样反而像 bug）。
+     * <p><b>为什么必须是「每段俯冲抽一次签」而不是每帧掷骰子</b>：起翻判定嵌在
+     * 每帧都跑的 DIVING 分支里，原先写 {@code rand.next() < LOOP_CHANCE}。蜜蜂在
+     * 带内要待十几帧，于是「30%」被累积成了「必然翻」——实测 150 段俯冲里
+     * <b>150 次起翻（100%）</b>，第 5 波 149/150。概率常量完全失效，玩家看到的
+     * 就是「每只俯冲的蜜蜂都在转圈」。改成起飞时抽一次签后，比例才真正等于概率。
+     *
+     * <p><b>为什么随波次递增</b>：翻跟头是空战里最花哨的动作，也该是难度的一部分
+     * ——前期偶见、后期频繁，玩家会读成「越来越凶」。线性递增到上限，即便最难
+     * 也保留一部分蜜蜂直扑，不至于整队集体转圈（那样反而像 bug）。
+     *
+     * <p>波次映射：第 1 波 30%，每多一波 +8%，第 7 波起封顶 75%。
      */
-    public static final double LOOP_CHANCE = 0.3;
+    public static double loopChance(int wave) {
+        int w = Math.max(1, wave);
+        return Math.min(LOOP_CHANCE_MAX, LOOP_CHANCE_BASE + LOOP_CHANCE_STEP * (w - 1));
+    }
 
-    /** 允许起翻的最低纵深：太高会转出屏幕顶部。 */
-    public static final double LOOP_MIN_Y = 96;
-    /** 允许起翻的最高纵深：太低就撞到玩家了，没有回环空间。 */
-    public static final double LOOP_MAX_Y = WORLD_H - 96;
+    /** 第 1 波的翻跟头概率。 */
+    public static final double LOOP_CHANCE_BASE = 0.30;
+    /** 每多一波，起翻概率增加的幅度。 */
+    public static final double LOOP_CHANCE_STEP = 0.08;
+    /** 翻跟头概率上限：再高就接近「每只都翻」，失去随机感。 */
+    public static final double LOOP_CHANCE_MAX = 0.75;
+
+    /**
+     * 允许起翻的纵深窗口：紧贴玩家头顶正上方。
+     *
+     * <p><b>为什么要贴这么近</b>：回环是「扑到脸上再耍一下」的近身动作。
+     * 早先这条带挂在屏幕中部（{@code [96, WORLD_H-96]}），实测起翻点平均
+     * 在玩家上方 106px，整个圈飘在半屏高处；上一版收到 51px 仍偏上，且因为
+     * 判定是每帧掷骰子（见 {@link #loopChance}），几乎都在进带第一帧就翻，
+     * 实际挤在带的上沿（实测占带高 15%），离玩家反而更远。
+     *
+     * <p>现在带整体压到 {@code [PLAYER_Y-32, PLAYER_Y-16]}。因为抽签只抽一次、
+     * 抽中就立刻翻，起翻点落在带的上沿附近：实测平均在玩家上方约 31px
+     * （{@code y} 是中心，蜜蜂高 10px、玩家高 12px，故蜜蜂底边离机顶约 20px），
+     * 视觉上就是贴着机头翻过去。
+     *
+     * <p><b>上界为什么是 {@code PLAYER_Y-16}</b>：本作的圈只往上拱
+     * （{@code ny = cy - (1-cos a)·R}，最低点就是圆心本身），所以圆心放低不会
+     * 在回环中途撞进玩家；取 16 是即便圆心压到带的最低位（212），蜜蜂底边
+     * （中心下方 5px = 217）与玩家机顶（中心上方 6px = 222）之间仍留 5px 的缝，
+     * 不至于遮住玩家本体。
+     */
+    public static final double LOOP_MIN_Y = PLAYER_Y - 32;
+    /** 允许起翻的最低纵深，见 {@link #LOOP_MIN_Y}：圆心最多降到玩家上方 16px。 */
+    public static final double LOOP_MAX_Y = PLAYER_Y - 16;
 
     // ---------- 纵向支点偏置（#5，原版 PivotYValueAdd $0DF6/$116B）----------
 

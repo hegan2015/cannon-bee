@@ -98,6 +98,15 @@ public final class Enemy {
     /** 本段俯冲是否已经翻过——每段只翻一次，避免来回转圈。 */
     public boolean loopDone;
 
+    /**
+     * 本段俯冲是否抽中了「要翻跟头」——起飞时抽一次签就定下来。
+     *
+     * <p>抽签放在起飞时刻（{@link DiveScheduler#startDive}），而不是每帧再判一次。
+     * 每帧判会把「概率」累积成「必然」：带内要待十几帧，30%/帧 等价于 100%
+     * （实测 150/150）。放在起飞这里，概率才等于真实比例。
+     */
+    public boolean loopPlanned;
+
     /** 编队中轻微浮动的相位。 */
     public final double wigglePhase;
 

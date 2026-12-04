@@ -12,6 +12,8 @@ public final class DiveScheduler {
 
     private double timer = 1.2;
     private final Rand rand;
+    /** 翻跟头抽签专用的随机源，与主随机流隔离（见构造器注释）。 */
+    private final Rand loopRand;
 
     /** 内部时钟（秒），只用于统计「最近掉命」滑动窗口（C⑥）。 */
     private double clock = 0;
@@ -43,7 +45,21 @@ public final class DiveScheduler {
     private double shockTimer = 0;
 
     public DiveScheduler(Rand rand) {
+        this(rand, new Rand(0x2E1B5A3DL));
+    }
+
+    /**
+     * @param loopRand 翻跟头抽签<b>专用</b>的随机源。
+     *
+     * <p>为什么单独一条流：抽签是纯装饰性决策（这只蜜蜂要不要耍个花招），
+     * 不该挪动「谁俯冲、何时俯冲、何时开火」的既有随机序列。共用一个
+     * {@link Rand} 时，多消耗一次 {@code next()} 就会把整局轨迹推后一位，
+     * 前一秒还成立的回归断言下一秒就翻车——改一个观感参数连带全盘走位，
+     * 那不是随机性，是噪声。
+     */
+    public DiveScheduler(Rand rand, Rand loopRand) {
         this.rand = rand;
+        this.loopRand = loopRand;
     }
 
     /** 记录一次玩家掉命，供自适应难度（C⑥）使用。 */
@@ -287,6 +303,10 @@ public final class DiveScheduler {
         // #3 每段俯冲最多翻一次跟头，起飞时把上一段的回环状态清掉。
         e.loopAngle = 0;
         e.loopDone = false;
+        // 翻不翻在这里一次抽定。放在起飞而不是在起翻判定里每帧掷，是因为
+        // 每帧掷会把概率累积成必然（见 Tuning#loopChance 的实测记录）。
+        // 用独立的 loopRand，不挪动主随机流（见构造器注释）。
+        e.loopPlanned = loopRand.next() < Tuning.loopChance(wave);
         // 起飞即清首发冷却（A① 校准）。
         //
         // 计时器只在俯冲中递减，而它的初值（0.9~1.6s）比「起飞到进入可开火

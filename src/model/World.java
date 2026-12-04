@@ -83,7 +83,10 @@ public final class World {
 
     public World(long seed) {
         this.rand = new Rand(seed);
-        this.scheduler = new DiveScheduler(rand);
+        // 翻跟头抽签走独立随机流（见 DiveScheduler 双参构造的说明）：
+        // 抽签是装饰性决策，混进主序列会把「谁俯冲、何时俯冲」的既有轨迹
+        // 整体平移，让回归测试变成掷硬币。
+        this.scheduler = new DiveScheduler(rand, new Rand(seed * 31L + 17L));
         this.player = new PlayerShip();
     }
 
@@ -560,12 +563,15 @@ public final class World {
                         e.y = e.escortOwner.y + e.escortOffsetY;
                     }
 
-                    // #3 起翻：走完离队弧、落在屏幕中部（上下都有余量）才翻，
+                    // #3 起翻：走完离队弧、进入玩家头顶的带内才翻，
                     // 方向朝玩家那一侧（原版 $0F79 判空间、$0FA3 判左右）。
-                    if (!e.loopDone && e.escortOwner == null
+                    //
+                    // 「翻不翻」由起飞时的抽签决定（loopPlanned），这里只负责
+                    // 「什么时候翻」。不要在这里再掷骰子：每帧掷会把概率累积成
+                    // 必然（带内要待十几帧），实测 150 段俯冲 150 次起翻。
+                    if (!e.loopDone && e.loopPlanned && e.escortOwner == null
                             && e.arcFrame >= Tuning.ARC_DX.length
-                            && e.y > Tuning.LOOP_MIN_Y && e.y < Tuning.LOOP_MAX_Y
-                            && rand.next() < Tuning.LOOP_CHANCE) {
+                            && e.y > Tuning.LOOP_MIN_Y && e.y < Tuning.LOOP_MAX_Y) {
                         startLoop(e);
                         break;
                     }
@@ -1008,6 +1014,17 @@ public final class World {
     void debugRestartWave(int flagshipCount) {
         flagshipsNextWave = flagshipCount;
         beginWave(true);
+    }
+
+    /**
+     * 仅供自测/探针：直接把波次设成某个值。
+     *
+     * <p>翻跟头概率随波次递增（{@link Tuning#loopChance}），要验证「越到后面越多」
+     * 就得跨波次取样。而真实推进波次要打完一整波，探针跑不动——这个入口只改计数，
+     * 与 {@link #debugRestartWave} 配合使用即等价于「跳到第 N 波」。
+     */
+    void debugSetWave(int w) {
+        wave = Math.max(1, w);
     }
 
     /** 仅供自测：直接打死玩家，走真实死亡路径。 */

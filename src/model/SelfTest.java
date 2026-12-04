@@ -59,6 +59,7 @@ public final class SelfTest {
         a40_flagshipKillShocksSwarm();
         a41_bulletPinsSwarm();
         a42_loopAndPivot();
+        a43_loopRolledOncePerDive();
 
         System.out.println();
         System.out.println("PASS " + Asserts.passed() + " / FAIL " + Asserts.failed());
@@ -639,6 +640,46 @@ public final class SelfTest {
         return null;
     }
 
+    // ---------- A43 ----------
+
+    /**
+     * 翻跟头必须「每段俯冲抽一次签」，而不是每帧重新掷骰子。
+     *
+     * <p><b>这条测试守的是什么 bug</b>：起翻判定一度写成 {@code rand.next() < LOOP_CHANCE}
+     * 嵌在每帧都执行的 DIVING 分支里。蜜蜂要在起翻带内待十几帧，30% 于是被累积成
+     * 「必然翻」——实测 150 段强制俯冲里 150 次起翻（100%），玩家看到的是每只蜜蜂
+     * 都在转圈，{@code LOOP_CHANCE} 这个常量等于不存在。抽签挪到起飞时刻后，
+     * 比例才真正等于概率；这里同时钉住「不是每只都翻」和「越到后面越多」。
+     */
+    private static void a43_loopRolledOncePerDive() {
+        section("A43 翻跟头每段俯冲抽一次签");
+        double w1 = loopRate(1);
+        double w5 = loopRate(5);
+        Asserts.that("第 1 波不是每只都翻", w1 > 0.15 && w1 < 0.50, "rate=" + w1);
+        Asserts.that("第 5 波不是每只都翻", w5 > 0.40 && w5 < 0.85, "rate=" + w5);
+        Asserts.that("翻跟头比例随波次上升", w5 > w1 + 0.15,
+                "w1=" + w1 + " w5=" + w5);
+    }
+
+    /** 强制起飞 {@code n} 只蓝蜂，统计其中抽中「要翻跟头」的比例。 */
+    private static double loopRate(int wave) {
+        int n = 240;
+        int flips = 0;
+        for (int i = 0; i < n; i++) {
+            World w = new World(1000L + i * 7919L);
+            w.startGame();
+            w.debugSetWave(wave);
+            w.debugRestartWave(2);
+            // 让调度器在下一次 update 时拿到新波次
+            w.step(1.0 / 60, Input.none());
+            Enemy e = findByType(w, EnemyType.BLUE);
+            if (e == null) continue;
+            w.debugStartDive(e);
+            if (e.loopPlanned) flips++;
+        }
+        return flips / (double) n;
+    }
+
     // ---------- A18 ----------
 
     /**
@@ -676,6 +717,13 @@ public final class SelfTest {
                     // 离队弧（前 48 帧）按原版是刻意向外甩的，本就不该拿「持续逼近」
                     // 来度量；这里只让 prevDist 跟上，判定从弧走完的第一帧开始。
                     if (e.arcFrame < Tuning.ARC_DX.length) {
+                        prevDist = Math.abs(px - e.x);
+                        continue;
+                    }
+                    // 翻跟头是刻意的圆周动作：水平先外扩、再收回，绕完一圈回到
+                    // 起翻原点，净位移为 0，不属于本条要防的「冲过去又退回来」。
+                    // 跳过回环帧，并把 prevDist 跟上，免得把整段圆弧当成一次倒退。
+                    if (e.loopAngle > 0) {
                         prevDist = Math.abs(px - e.x);
                         continue;
                     }
