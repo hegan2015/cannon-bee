@@ -20,7 +20,7 @@ lib/
 .codeagent/
 
 # 一次性检索取证：MAME 源码 / GitHub API / 目录列表转储，共 3.4MB。
-# 结论已整理进 docs 与 probe/SOUND_ROM_FINDINGS.md，原始转储不入库。
+# 结论已整理进 docs/06-rom-findings.md（含 §9 溯源锚点），原始转储不入库。
 probe-galaxian*
 probe-gh-*
 probe-namco-*
