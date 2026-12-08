@@ -13,6 +13,12 @@ lib/
 # 补丁脚本的中间备份
 .rewrite-backup/
 
+# 一次性取证探针草稿（Python/Java），结论已整理进 docs/06-rom-findings.md，不入库
+.tmp/
+
+# Agent 宿主写入的会话状态目录，非项目内容
+.codeagent/
+
 # 一次性检索取证：MAME 源码 / GitHub API / 目录列表转储，共 3.4MB。
 # 结论已整理进 docs 与 probe/SOUND_ROM_FINDINGS.md，原始转储不入库。
 probe-galaxian*
@@ -27,7 +33,12 @@ probe-mame-*
 # 一次性改写/探针脚本（过程产物，非构建依赖）。tools/ 下全是这类临时脚本。
 patch_*.py
 probe_*.py
-tools/
+# 注意：这里用 tools/* 而非 tools/ —— 被整体忽略的目录，其下的 !例外 不生效
+tools/*
+legacy/
+# 例外：ROM→素材的可复现提取路径，必须入库
+!tools/gen_nes_tiles.py
+!tools/render_chr.py
 
 # 系统与编辑器
 .DS_Store

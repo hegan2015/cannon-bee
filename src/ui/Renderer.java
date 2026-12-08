@@ -30,7 +30,10 @@ public final class Renderer {
     private final SpriteSheet sprites = new SpriteSheet();
 
     /**
-     * HUD 两行文字的基线：上行为标签（1UP / HIGH SCORE / 2UP），下行为分数。
+     * HUD 两行文字的基线：上行为标签（1UP / HI-SCORE / 2UP），下行为分数。
+     *
+     * <p>NES 字模高 8 逻辑像素，{@link #text} 把基线视作最后一行，
+     * 故标签实际占第 2–9 行、分数占第 18–25 行，都在 {@code FORM_TOP} 以上。
      *
      * <p>放在这里而不是 {@link Tuning}：那是规则常量的家（碰撞、速度、计分），
      * 而这两个数纯粹是版式，只影响绘制。两者都必须 &lt; {@link Tuning#FORM_TOP}，
@@ -166,13 +169,18 @@ public final class Renderer {
     // ---------------------------------------------------------------- HUD
 
     /**
-     * 顶部 HUD：1UP / HIGH SCORE / 2UP 三段式；左下角命数。
+     * 顶部 HUD：1UP / HI-SCORE / 2UP 三段式；左下角命数。
      *
-     * <p><b>版式对齐商业版</b>（probe-galaxian.asm:913-923 开局写 "1UP" 并请求打印
-     * "HIGH SCORE"、:2256-225D 两位玩家的分数基点、:21F8 最高分基点）：
-     * 1UP 在左、HIGH SCORE 居中、2UP 在右，且<b>标签在上、分数在下</b>——
+     * <p><b>标签用词以 NES ROM 为准</b>：CHR 内嵌文本流写作 {@code "HI[SCORE"}，
+     * 0x5B 按 tile=ASCII-48 指向 tile 43（一道横杠），故是 {@code HI-SCORE}
+     * 而非 {@code HIGH SCORE}（docs/06-rom-findings.md §4）。
+     *
+     * <p><b>三段式版式的依据是街机版</b>（probe-galaxian.asm:913-923 开局写 "1UP" 并
+     * 请求打印高分标签、:2256-225D 两位玩家的分数基点、:21F8 最高分基点）：
+     * 1UP 在左、HI-SCORE 居中、2UP 在右，且<b>标签在上、分数在下</b>——
      * 原版 1UP 标签占角色 RAM 行 24–26（x≈40–56），其分数行 28（x≈224 侧另有
      * 玩家二基点），即标签行比分数行靠上一格。
+     * 注意街机反汇编只支撑<b>版式</b>，NES 的 tile/内存布局与它无对应关系。
      *
      * <p>原版 HUD 没有任何波次数字，这里也不显示：波次只在开局过场用大字提示一次。
      *
@@ -233,7 +241,9 @@ public final class Renderer {
     /** 最高的那个分数：本局任一玩家破纪录时数码要跟着涨（docs 04 §HUD）。 */
     private void drawHiScore(Graphics2D g, World w) {
         g.setColor(Theme.TEXT);
-        text(g, "HIGH SCORE", Tuning.WORLD_W / 2, HUD_LABEL_Y, Theme.FONT_LABEL, true);
+        // 原版标签是 "HI-SCORE" 而非 "HIGH SCORE"：ROM 文本流写作 "HI[SCORE"，
+        // 0x5B 按 tile=ASCII-48 指向 tile 43，而 tile 43 的图形就是一道横杠（docs 06）。
+        text(g, "HI-SCORE", Tuning.WORLD_W / 2, HUD_LABEL_Y, Theme.FONT_LABEL, true);
         g.setColor(Theme.ACCENT);
         int hi = Math.max(w.hiScore(), Math.max(w.scoreOf(0), w.scoreOf(1)));
         text(g, scoreText(hi), Tuning.WORLD_W / 2, HUD_SCORE_Y, Theme.FONT_HEAD, true);
@@ -258,7 +268,14 @@ public final class Renderer {
         return v < 10 ? "0" + v : String.valueOf(v);
     }
 
+    /**
+     * 量一段文字的宽度，必须与 {@link #text} 用**同一套度量**。
+     *
+     * <p>右对齐是 {@code WORLD_W - 4 - width(...)} 算出来的：若 text 画 NES 点阵
+     * 而这里返回 AWT 宽度，两者每字符差 2-3 像素，1UP/2UP 就会错位。
+     */
     private int width(Graphics2D g, String s, int size) {
+        if (NesFont.supports(s)) return NesFont.width(s);
         g.setFont(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.BOLD, size));
         return g.getFontMetrics().stringWidth(s);
     }
@@ -451,6 +468,14 @@ public final class Renderer {
      * 由外层 scale 放大，并关闭抗锯齿。
      */
     private void text(Graphics2D g, String s, int cx, int y, int size, boolean center) {
+        // CHR 里有字模的串（空格 / 0-9 / A-Z）一律画原始点阵，这才是原版 HUD 的样子；
+        // 其余（中文、'+'、'←'）ROM 里根本没有，只能退回 AWT 等宽字体近似。
+        if (NesFont.supports(s)) {
+            // 基线对齐：8 高字模的最后一行视作基线，故顶边 = y - GLYPH。
+            NesFont.draw(g, s, center ? cx - NesFont.width(s) / 2 : cx,
+                    y - NesFont.GLYPH, g.getColor());
+            return;
+        }
         g.setFont(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.BOLD, size));
         int w = g.getFontMetrics().stringWidth(s);
         g.drawString(s, center ? cx - w / 2 : cx, y);

@@ -41,6 +41,7 @@ public final class UiSelfTest {
         scanlinesSubtle();
         debugOverlayInert();
         twoPlayerHud();
+        nesFontGuards();
 
         System.out.println();
         System.out.println("UI PASS " + pass + " / FAIL " + fail);
@@ -280,12 +281,12 @@ public final class UiSelfTest {
     // ------------------------------------------------------------ 辅助
 
     /**
-     * 商业版 HUD 版式：1UP 左、HIGH SCORE 中、2UP 右，且当前玩家的标签会闪。
+     * 商业版 HUD 版式：1UP 左、HI-SCORE 中、2UP 右，且当前玩家的标签会闪。
      *
      * <p>钉住三件事：
      * <ol>
      *   <li>双人时左右两侧都出现亮色文字（1UP 与 2UP 各自的标签+分数），
-     *       单人时右侧（2UP 一侧）只有 HIGH SCORE 的中线以左，右侧不出现玩家分数。</li>
+     *       单人时右侧（2UP 一侧）只有 HI-SCORE 的中线以左，右侧不出现玩家分数。</li>
      *   <li>标签行在分数行<b>之上</b>（原版 1UP 标签占角色 RAM 行 24–26、分数行 28）。</li>
      *   <li>闪烁真的发生：同一局在两个不同时间点渲染，左侧 1UP 标签的像素数一变一灭。</li>
      * </ol>
@@ -301,7 +302,7 @@ public final class UiSelfTest {
         int rightInk = countInkRange(two, leftW, Tuning.WORLD_W * Theme.SCALE, 0, bandH);
         chk("双人 HUD 右侧有 2UP 文字", rightInk > 20, "像素 " + rightInk);
 
-        // 单人：右半边只允许出现居中的 HIGH SCORE，不允许有 2UP 分数。
+        // 单人：右半边只允许出现居中的 HI-SCORE，不允许有 2UP 分数。
         // 用「右侧 1/4 区域」判定，避开居中文案。
         int soloRight = countInkRange(solo, Tuning.WORLD_W * Theme.SCALE * 3 / 4,
                 Tuning.WORLD_W * Theme.SCALE, 0, bandH);
@@ -458,6 +459,47 @@ public final class UiSelfTest {
         int dg = a.getGreen() - b.getGreen();
         int db = a.getBlue() - b.getBlue();
         return (int) Math.sqrt(dr * dr + dg * dg + db * db);
+    }
+
+    /**
+     * 字模换芯的守护：证明 HUD 画的确实是 ROM 点阵，而不是静默退回 AWT 字体。
+     *
+     * <p><b>为什么必须加这三条</b>：{@code Renderer.text} 对 CHR 里没有的字符
+     * 会回退 AWT。回退是「合法」行为，所以既有 25 条断言在全程走 AWT 的情况下
+     * 依旧全绿——光靠它们守不住换芯。这里补的是能区分两条分支的像素级判据。
+     */
+    private static void nesFontGuards() {
+        // 准入边界。CHR 的 tile 10-15 是数字 1-6 的另一套配色副本，并不是 ':;<=>?'，
+        // 所以照搬 ASCII-48 会把冒号画成数字 1。这些字符必须被拒绘。
+        boolean admitted = NesFont.supports("1UP") && NesFont.supports("HI-SCORE")
+                && NesFont.supports("0123456789") && NesFont.supports(' ');
+        boolean rejected = !NesFont.supports(':') && !NesFont.supports('+')
+                && !NesFont.supports('a') && !NesFont.supports('大')
+                && !NesFont.supports("<>*");
+        chk("字模只放行 空格/连字符/0-9/A-Z", admitted && rejected,
+                "放行 " + admitted + " 拒绘 " + rejected);
+
+        // 空格不能走 ASCII-48（32-48 = -16），必须钉在全空 tile 16。
+        chk("空格映射到全空 tile 16",
+                NesFont.tileFor(' ') == 16 && NesTiles.isBlank(NesFont.tileFor(' ')),
+                "tileFor(' ')=" + NesFont.tileFor(' '));
+
+        // 端到端：真实渲染管线里 "HI-SCORE" 的墨量，必须逐像素等于 CHR 字模之和。
+        // AWT 分支的字形墨量与 8 像素网格都对不上，因此这条能真正区分两条路径。
+        BufferedImage img = render(GameState.PLAYING, 1);
+        String label = "HI-SCORE";
+        int w = NesFont.width(label);
+        int left = Tuning.WORLD_W / 2 - w / 2;
+        int top = 10 - NesFont.GLYPH;            // Renderer 的 HUD_LABEL_Y 基线为 10
+        int expect = 0;
+        for (int i = 0; i < label.length(); i++) {
+            expect += NesTiles.fillCount(NesFont.tileFor(label.charAt(i)));
+        }
+        expect *= Theme.SCALE * Theme.SCALE;     // 1 逻辑像素 = SCALE×SCALE 物理像素
+        int got = countInkRange(img, left * Theme.SCALE, (left + w) * Theme.SCALE,
+                top * Theme.SCALE, (top + NesFont.GLYPH) * Theme.SCALE);
+        chk("HUD 走的是 ROM 点阵而非 AWT 回退", got == expect,
+                "实测墨 " + got + " / 理论 " + expect + " 区宽 " + w);
     }
 
     private static void chk(String name, boolean cond, String detail) {
