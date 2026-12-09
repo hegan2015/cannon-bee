@@ -43,6 +43,8 @@ legacy/
 !tools/check_oam_dump.py
 # CHR 文本布局表抽取器：docs/06 §14 的复现命令与 docs/evidence/text_table.txt 的生成器
 !tools/extract_text_table.py
+# 已接入 run.sh --test，属构建依赖（校验 Theme.NES_PALETTE == ROM 0x1C4 起 32 字节）
+!tools/verify_theme_palette.py
 
 # 系统与编辑器
 .DS_Store

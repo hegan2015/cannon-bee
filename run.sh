@@ -32,6 +32,9 @@ case "${1:-}" in
     echo
     echo "=== 音频采样库自测（无头） ==="
     java -cp "$OUT" audio.AudioSelfTest
+    echo
+    echo "=== ROM 常量一致性自测 ==="
+    python3 tools/verify_theme_palette.py
     ;;
   --sound)
     build

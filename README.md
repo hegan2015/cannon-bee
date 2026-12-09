@@ -103,19 +103,25 @@ cannon-bee/
 
 ## 6. 自测
 
-`./run.sh --test` 跑三组无头自测，任何一条失败都会以非 0 退出：
+`./run.sh --test` 跑四组无头自测，任何一条失败都会以非 0 退出：
 
 | 组 | 内容 | 断言数 |
 | --- | --- | --- |
 | 规则内核 `model.SelfTest` | 需求 A1–A16 逐条断言，加 A17–A43 附加项（兵种差异、护卫贴身、入场飞入、低音节拍、双人轮流、自适应难度、开火提前量、侧翼交替等） | 220 |
 | 渲染 `ui.UiSelfTest` | 离屏渲染像素断言（HUD 不压编队、配色可区分、暂停变暗、扫描线、F1 叠层不改状态、CHR 字模端到端墨量等） | 28 |
 | 音频 `audio.AudioSelfTest` | 采样库渲染断言（44.1kHz/16-bit、非静音、无溢出、峰值合规、可复现） | 8 |
+| ROM 常量一致性 `tools/verify_theme_palette.py` | `Theme.NES_PALETTE` 32 个调色板索引 == ROM 文件 `0x01C4` 起逐字节（源文件实时解析，非复制值） | 1 组 |
 
 ```
 PASS 220 / FAIL 0
 UI PASS 28 / FAIL 0
 AUDIO PASS 8 / FAIL 0
+RESULT: PASS  8x4 共 32 个调色板索引逐字节一致（源文件实时解析）
 ```
+
+第四组是 `tools/verify_theme_palette.py`：从 ROM 文件直接取 `0x01C4`（PRG+`0x1B4`）
+起的 32 字节，与 `src/ui/Theme.java` 里**实时解析**出的 `NES_PALETTE` 逐字节比对。
+它把 ROM 证据钉进构建流程——手改常量、换 ROM 都会立刻失败（已做负测试验证判据有效）。
 
 ---
 
