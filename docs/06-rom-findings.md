@@ -196,7 +196,9 @@ y / tile / attr / x），得 **84 条命中，地址全是 `$39`、`$DD`、`$E5`
 
 > **本节前提已更新（原第 199 行「本环境当前无模拟器，需用户授权安装」不再成立）**
 > 现已自建 6502+NROM 核（`.tmp/nes_vm.py`，修硬件语义后 md5
-> `6b9391379a0711f6e17f43e452ff6e8a`，锚点见 §11/§12）**能够执行本 ROM**：
+> `6b9391379a0711f6e17f43e452ff6e8a`，为**本节当时**的版本；该探针后续又被就地修改，
+> 当前值 `f528925a08586618072ded09785876dd` / 654 行，锚点见 §11.4/§12.6）
+> **能够执行本 ROM**：
 > 跑通复位向量 `$E020`、清页、字符表填充
 > （nametable `$2000–$2122`）、调色板装载，并稳定进入 `$E124` 填充环。
 > 运行时 dump 这条路已不再依赖外部安装。
@@ -431,12 +433,21 @@ ROM 表   : 与上行完全一致（assert 通过）
 
 ```
 assets/galaxian_nes.nes  md5 1c2621cbed52235816642fec6bffbca1  （= 原始 小蜜蜂.nes，已核相同）
-.tmp/nes_vm.py           md5 02b5dd1ae1f4e192f6948ecb19455d71   639 行   ← 修 bug 后（§12；
-                              修前为 532b34c51c0ca0f9f548e2b0b1ee5f53 / 631 行）
-.tmp/nes_vm.py           md5 6b9391379a0711f6e17f43e452ff6e8a   639 行   ← 修 bug 后（当前）
-.tmp/vm_tblcheck.py      md5 f35b0744cb0c3c6b4f7680631cb07883
-.tmp/vm_dis.py           md5 40b0249e9f852709b1f8e4b8a8df64ea
+.tmp/nes_vm.py           md5 f528925a08586618072ded09785876dd   654 行   ← 当前（本轮实测）
 ```
+
+> ⚠ **锚点漂移更正**：这里曾并列写了两行 `nes_vm.py`（`02b5dd1a…` 与 `6b939137…`，
+> 均 639 行且都标着「当前」），互相矛盾；§12.6 写的 `02b5dd1a…/639 行` 也已过时，
+> 同行的 `vm_pal.py md5 9b1a06ba…` 实测为 `2380946bf373455a3783444149b6a3f3`。
+> 根因是 **`.tmp/` 探针被就地反复修改而 md5 只记了一次**，历史值此后无法复核。
+> 教训（写死为纪律）：`.tmp` 探针的 md5 只在写入当时有效；
+> **需要长期复现的证据必须落进 `tools/` 或 `docs/evidence/`**——
+> 本仓库已入库的 `tools/verify_chr_pages.py`、`tools/check_oam_dump.py`、
+> `tools/extract_text_table.py`、`tools/verify_theme_palette.py`
+> 与 `docs/evidence/play_state.txt`、`docs/evidence/text_table.txt` 才是可复核依据，
+> §13/§14/§15 的结论均挂靠在这些**入库文件**上，不依赖 `.tmp`。
+> 其余 30 余个一次性探针（`vm_ab.py`、`dir_baseline.py`、`shape_match.py` 等）
+> 只作当时的过程记录，不再逐个补校验值。
 
 取证命令（本环境实测通过）：
 
@@ -447,6 +458,9 @@ python3 .tmp/vm_dis.py 0xE168 10 # → 打出 LDA $E1B4,Y / STA $2007 循环
 
 核跑 ROM 到调色板段并断言写入序列一致：见 §11 上表的 assert 逻辑
 （前 32 次 `$3Fxx` 写入 == PRG[0x01B4:0x01D4]）。
+**该结论现已转由入库校验器持有**：`python3 tools/verify_theme_palette.py`
+（`Theme.NES_PALETTE` 32 字节 == ROM `0x01C4` 起逐字节，源文件实时解析），
+随 `./run.sh --test` 第四组执行，不再依赖 `.tmp`。
 
 > **§11.2 本条证据已用修 bug 后的核重验**（`.tmp/vm_pal.py`，md5 见 §12）：
 > 断言「ROM 写调色板口的**序列**」而非「核内数组终值」，得
@@ -527,15 +541,20 @@ ROM 停在开机自检态，`$0200` 精灵缓冲虽被 DMA 搬运但**内容全�
 
 ### 12.6 复现锚点
 
+> ⚠ 本节 md5/行数已于本轮重测更正（原记 `nes_vm.py = 02b5dd1a…/639 行`、
+> `vm_pal.py = 9b1a06ba…` 均已过时；核在本轮之后又因 `(zp),Y` 等修复改到 654 行）。
+> 当前值以 §11.4 锚点段与 `tools/` 入库文件为准。下面「取证命令」及其输出是
+> **§12 当时的一次记录，本轮未重跑**，且其中部分数字已被 §13 推翻（见本节末尾原注）。
+
 ```
-.tmp/nes_vm.py      md5 02b5dd1ae1f4e192f6948ecb19455d71  639 行 （修 B 标志 + NMI 边沿后，当前）
-.tmp/vm_ab.py       md5 e2484c59f3ea24cfb0b8331f983badc5  默认输入 vs 2P 拉低的 A/B 对照
-.tmp/vm_oam.py      md5 b85fb14aa19e7c44fa3b8504eb7dab16  两源页快照 + 4 字节记录解码
-.tmp/vm_0115.py     md5 d0f3cf42d614d795fb97fb63c56bd3ba  1500 帧：$0115 轨迹与峰值
-.tmp/vm_pal.py      md5 9b1a06ba7a0c80f19bdf4c5c6f2c6bd8  调色板写入序列 vs PRG 表
-.tmp/vm_final.py    md5 e1fc0f4b1b7871f8401936f5058f0871  （旧长跑脚本，数字已被上面取代）
-.tmp/vm_dis.py      反汇编（沿用 §11 锚点，未改）
-取证命令（本环境实测）：
+.tmp/nes_vm.py      md5 f528925a08586618072ded09785876dd  654 行 （当前）
+.tmp/vm_ab.py       md5 e2484c59f3ea24cfb0b8331f983badc5   33 行  默认输入 vs 2P 拉低的 A/B 对照
+.tmp/vm_oam.py      md5 b85fb14aa19e7c44fa3b8504eb7dab16   43 行  两源页快照 + 4 字节记录解码
+.tmp/vm_0115.py     md5 d0f3cf42d614d795fb97fb63c56bd3ba   57 行  1500 帧：$0115 轨迹与峰值
+.tmp/vm_pal.py      md5 2380946bf373455a3783444149b6a3f3   42 行  调色板写入序列 vs PRG 表
+.tmp/vm_final.py    md5 e1fc0f4b1b7871f8401936f5058f0871   55 行 （旧长跑脚本，数字已被上面取代）
+.tmp/vm_dis.py      md5 40b0249e9f852709b1f8e4b8a8df64ea   62 行  反汇编（沿用 §11 锚点，未改）
+取证命令（§12 当时输出，本轮未重跑）：
   python3 .tmp/vm_pal.py        # → 逐字节一致 = True（调色板 32/32，§11 在新核下重验通过）
   python3 .tmp/vm_ab.py         # → 默认输入 DMA=205（$0000:160 / $0200:45），$E24A=1
   python3 .tmp/vm_0115.py 1500  # → $0115 末值 2E ≥ 2D，首次达标帧 136
