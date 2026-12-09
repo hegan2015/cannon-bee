@@ -119,14 +119,14 @@ cannon-bee/
 | 渲染 `ui.UiSelfTest` | 离屏渲染像素断言（HUD 不压编队、配色可区分、暂停变暗、扫描线、F1 叠层不改状态、CHR 字模端到端墨量等） | 28 |
 | 音频 `audio.AudioSelfTest` | 采样库渲染断言（44.1kHz/16-bit、非静音、无溢出、峰值合规、可复现） | 8 |
 | ROM 常量一致性 `tools/verify_theme_palette.py` | `Theme.NES_PALETTE` 32 个调色板索引 == ROM 文件 `0x01C4` 起逐字节（源文件实时解析，非复制值） | 1 组 |
-| CHR 双半页一致性 `tools/verify_chr_pages.py` | CHR 文件偏移、`$0000`/`$1000` 两半页非镜像、字模 `tile = ASCII − 48` 两页一致、造型 tile 墨点与 docs/06 §15.6 表一致（A3/A4/A5 为反面对照） | 20 |
+| CHR 双半页一致性 `tools/verify_chr_pages.py` | CHR 文件偏移、`$0000`/`$1000` 两半页非镜像、字模 `tile = ASCII − 48` 两页一致、造型 tile 墨点与 docs/06 §15.6 表一致、`4D/4E/4F` 整枚纯色填充（A3/A4/A5 为反面对照） | 21 |
 
 ```
 PASS 220 / FAIL 0
 UI PASS 28 / FAIL 0
 AUDIO PASS 8 / FAIL 0
 RESULT: PASS  8x4 共 32 个调色板索引逐字节一致（源文件实时解析）
-PASS 20 / FAIL 0  [CHR 双半页]
+PASS 21 / FAIL 0  [CHR 双半页]
 ```
 
 第四组是 `tools/verify_theme_palette.py`：从 ROM 文件直接取 `0x01C4`（PRG+`0x1B4`）

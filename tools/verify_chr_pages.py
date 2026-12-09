@@ -122,6 +122,16 @@ def main():
     ck(bg_tot[0x45] == 53 and bg_tot[0x5D] == 60,
        "D2 BG 页同址墨点=53/60（两页差异显著，不可混用）",
        "实测 %d/%d" % (bg_tot[0x45], bg_tot[0x5D]))
+    # §15.6 补充证据：4D-50 块有三枚**整幅纯色**（全 64 像素同落色槽 3），
+    # 这是「该块不是带轮廓造型」的直接数据；无论 4 枚怎么排列、翻转与否都成立。
+    def slot_cnt(buf, t):
+        from collections import Counter
+        return Counter(v for r in cell(buf, t) for v in r)
+    solid3 = [t for t in (0x4D, 0x4E, 0x4F, 0x50) if slot_cnt(sp, t).get(3, 0) == 64]
+    ck(solid3 == [0x4D, 0x4E, 0x4F],
+       "D7 SP 页 4D/4E/4F 各为整枚纯色填充（色槽 3），50 才是散点",
+       "满槽3 = %s；tile 50 色槽计数 %s → 3*64+28=220 与 D6 自洽"
+       % ([hex(x) for x in solid3], dict(sorted(slot_cnt(sp, 0x50).items()))))
     # §15.3 引用的背景页实心填充（合法大面积填充，不是数据损坏）
     ck(ink(bg, 0x41) == 64 and ink(bg, 0x43) == 64 and ink(bg, 0x38) == 62,
        "D3 BG 页 0x41/0x43 满格、0x38 墨量62（§15.3 引用值）", "")
