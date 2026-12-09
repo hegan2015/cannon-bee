@@ -1,0 +1,125 @@
+# 运行时 OAM 取证（自动生成，勿手改）
+# ROM assets/galaxian_nes.nes md5 见 docs/06 §1 ；核 .tmp/nes_vm.py md5 f528925a08586618072ded09785876dd  654 行
+# 命令：python3 .tmp/gen_play_evidence.py 1500
+
+帧数=1500  NMI=1497  OAM_DMA=1497  未知opcode=0
+$2000=0x90  $2001=0x1E  → 精灵表基址 $1000, 8x8 精灵
+
+== 逐帧精灵 tile 集合（变化即动画）==
+  f1     活跃=0   tiles=
+  f5     活跃=24  tiles=00
+  f20    活跃=28  tiles=2E 2F 32
+  f152   活跃=24  tiles=32
+  f186   活跃=25  tiles=10 32
+  f251   活跃=25  tiles=30 32
+  f808   活跃=29  tiles=30 32 45 46 47 48
+  f811   活跃=33  tiles=30 32 45 46 47 48 70 71 72 73
+  f814   活跃=33  tiles=30 32 45 46 47 48 74 75 76 77
+  f818   活跃=33  tiles=30 32 45 46 47 48 78 79 7A 7B
+  f822   活跃=33  tiles=30 32 45 46 47 48 7C 7D 7E 7F
+  f826   活跃=33  tiles=10 30 32 45 46 47 48
+  f842   活跃=33  tiles=10 30 32
+  f843   活跃=33  tiles=10 30 32 45 46 47 48
+  f844   活跃=33  tiles=10 30 32 4D 4E 4F 50
+  f1086  活跃=33  tiles=10 30 32 49 4A 4B 4C
+  f1146  活跃=33  tiles=10 30 32 45 46 47 48
+  f1157  活跃=33  tiles=10 30 32 49 4A 4B 4C
+  f1165  活跃=33  tiles=10 30 32 4D 4E 4F 50
+  f1211  活跃=33  tiles=10 30 32 51 52 53 54
+  f1219  活跃=33  tiles=10 30 32 55 56 57 58
+  f1227  活跃=33  tiles=10 30 32 59 5A 5B 5C
+  f1298  活跃=33  tiles=10 30 32
+  f1299  活跃=33  tiles=10 30 32 59 5A 5B 5C
+  f1300  活跃=33  tiles=10 30 32 49 4A 4B 4C
+  f1301  活跃=33  tiles=10 30 32 4D 4E 4F 50
+  f1302  活跃=33  tiles=10 30 32 51 52 53 54
+  f1303  活跃=33  tiles=10 30 32 55 56 57 58
+  f1304  活跃=33  tiles=10 30 32 59 5A 5B 5C
+  f1305  活跃=33  tiles=10 30 32 5D 5E 5F 60
+  f1306  活跃=33  tiles=10 30 32 59 5A 5B 5C
+  f1307  活跃=33  tiles=10 30 32 55 56 57 58
+  f1308  活跃=33  tiles=10 30 32 51 52 53 54
+  f1309  活跃=33  tiles=10 30 32 4D 4E 4F 50
+  f1310  活跃=33  tiles=10 30 32 49 4A 4B 4C
+  f1311  活跃=33  tiles=10 30 32 45 46 47 48
+  f1312  活跃=33  tiles=10 30 32 4D 4E 4F 50
+  f1319  活跃=33  tiles=10 30 32 45 46 47 48
+  f1325  活跃=33  tiles=10 30 32 49 4A 4B 4C
+  f1371  活跃=33  tiles=10 30 32 51 52 53 54
+  f1372  活跃=33  tiles=30 32 51 52 53 54 70 71 72 73
+  f1375  活跃=33  tiles=30 32 51 52 53 54 74 75 76 77
+  f1377  活跃=33  tiles=30 32 45 46 47 48 74 75 76 77
+  f1378  活跃=33  tiles=30 32 74 75 76 77 AD AE AF B0
+  f1379  活跃=33  tiles=0D 0E 0F 10 30 32 78 79 7A 7B
+  f1380  活跃=33  tiles=30 32 61 62 63 64 78 79 7A 7B
+  f1381  活跃=33  tiles=30 32 78 79 7A 7B A1 A2 A3 A4
+  f1382  活跃=33  tiles=30 32 78 79 7A 7B C9 CA CB CC
+  f1383  活跃=33  tiles=30 32 7C 7D 7E 7F D5 D6 D7 D8
+  f1384  活跃=33  tiles=30 32 7C 7D 7E 7F C9 CA CB CC
+  f1385  活跃=33  tiles=30 32 7C 7D 7E 7F A1 A2 A3 A4
+  f1386  活跃=33  tiles=30 32 61 62 63 64 7C 7D 7E 7F
+  f1387  活跃=33  tiles=0D 0E 0F 10 30 32
+  f1388  活跃=33  tiles=10 30 32 45 46 47 48
+  f1389  活跃=33  tiles=10 30 32 AD AE AF B0
+  f1390  活跃=33  tiles=10 30 32 61 62 63 64
+  f1391  活跃=33  tiles=10 30 32 A1 A2 A3 A4
+  f1392  活跃=33  tiles=10 30 32 D5 D6 D7 D8
+  f1393  活跃=33  tiles=10 30 32 C9 CA CB CC
+  f1394  活跃=33  tiles=10 30 32 61 62 63 64
+  f1395  活跃=33  tiles=0D 0E 0F 10 30 32
+  f1396  活跃=33  tiles=10 30 32 45 46 47 48
+  f1455  活跃=33  tiles=10 30 32
+  f1464  活跃=33  tiles=10 30 32 45 46 47 48
+  f1467  活跃=33  tiles=10 30 32 49 4A 4B 4C
+  f1471  活跃=33  tiles=10 30 32 4D 4E 4F 50
+  f1475  活跃=33  tiles=10 30 32 51 52 53 54
+  f1479  活跃=33  tiles=10 30 32 55 56 57 58
+  f1483  活跃=33  tiles=10 30 32 59 5A 5B 5C
+
+== 末帧 OAM 解码 ==
+# attr 位语义（2A03）：bit0-1 精灵调色板行 / bit2-4 未用恒 0 /
+#                    bit5 水平翻转 / bit6 垂直翻转 / bit7=1 时精灵在背景后
+  tile=0x59 #12 y=54 x=46 attr=63 pal=3 unused=0 Hhflip Vvflip pri=0
+  tile=0x5B #13 y=54 x=4E attr=63 pal=3 unused=0 Hhflip Vvflip pri=0
+  tile=0x5A #14 y=5C x=46 attr=63 pal=3 unused=0 Hhflip Vvflip pri=0
+  tile=0x5C #15 y=5C x=4E attr=63 pal=3 unused=0 Hhflip Vvflip pri=0
+  tile=0x10 #28 y=00 x=75 attr=21 pal=1 unused=0 Hhflip -vflip pri=0
+  tile=0x10 #29 y=00 x=7D attr=21 pal=1 unused=0 Hhflip -vflip pri=0
+  tile=0x10 #30 y=00 x=75 attr=21 pal=1 unused=0 Hhflip -vflip pri=0
+  tile=0x10 #31 y=00 x=7D attr=21 pal=1 unused=0 Hhflip -vflip pri=0
+  tile=0x30 #32 y=C8 x=7C attr=00 pal=0 unused=0 -hflip -vflip pri=0
+  tile=0x37 #33 y=00 x=00 attr=00 pal=0 unused=0 -hflip -vflip pri=0
+  tile=0x37 #34 y=00 x=00 attr=00 pal=0 unused=0 -hflip -vflip pri=0
+  tile=0x37 #35 y=00 x=00 attr=00 pal=0 unused=0 -hflip -vflip pri=0
+  tile=0x37 #36 y=00 x=00 attr=00 pal=0 unused=0 -hflip -vflip pri=0
+  tile=0x37 #37 y=00 x=00 attr=00 pal=0 unused=0 -hflip -vflip pri=0
+  tile=0x37 #38 y=00 x=00 attr=00 pal=0 unused=0 -hflip -vflip pri=0
+  tile=0x37 #39 y=00 x=00 attr=00 pal=0 unused=0 -hflip -vflip pri=0
+  tile=0x32 #40 y=63 x=DF attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #41 y=5A x=CA attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #42 y=51 x=23 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #43 y=48 x=B9 attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #44 y=3F x=E8 attr=E0 pal=0 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #45 y=36 x=06 attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #46 y=2D x=8E attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #47 y=24 x=9B attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #48 y=1B x=8F attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #49 y=12 x=E3 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #50 y=E1 x=BA attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #51 y=D8 x=D3 attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #52 y=CF x=BE attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #53 y=C6 x=0D attr=E0 pal=0 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #54 y=BD x=F7 attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #55 y=B4 x=6F attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #56 y=AB x=4E attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #57 y=A2 x=62 attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #58 y=99 x=24 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #59 y=90 x=D4 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #60 y=87 x=17 attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #61 y=7E x=FE attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #62 y=75 x=CF attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #63 y=6C x=44 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+
+== dump 可信度自证 ==
+活跃精灵 40 条，attr 未用位(bit2-4)非零者 0 条 → 全部为 0，符合 2A03 硬件约束，判定为真实 OAM 数据
+实际用到的精灵调色板行: [0, 1, 2, 3]（用于 §11 八行表绑定取证）

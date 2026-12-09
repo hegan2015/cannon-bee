@@ -133,6 +133,11 @@ AUDIO PASS 8 / FAIL 0
 - **双人轮流模式** —— 按 `2` 开局，见 §3；两人各自计分、命数共享、被击毁即换人
 - **HUD 用 ROM CHR 点阵字模** —— `src/ui/NesTiles.java` 由 `tools/gen_nes_tiles.py`
   从 `assets/galaxian_nes.nes` 逐字节生成；标签为 `1UP` / `HI-SCORE` / `2UP`
+- **HUD 的行号取自 ROM 自己的文本布局表** —— CHR `$1583-$17FD` 是一段
+  `2A row col tile…` 记录流（`tools/extract_text_table.py` 抽取，产物
+  `docs/evidence/text_table.txt`）：row 3 同时挂着 `1UP`/`HI-SCORE`/`2UP` 三点同排，
+  分数在其下一行 row 4，故标签基线 y=24、分数基线 y=32（docs/06 §14）。
+  **列**未对齐：表给 col 2/9/20，但 NES 可视区是否左右各裁 8 像素未证实
 
 **未做到（缺证据，故不做，详见 [`docs/06-rom-findings.md`](docs/06-rom-findings.md)）：**
 

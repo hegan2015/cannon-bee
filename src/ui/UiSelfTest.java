@@ -309,8 +309,10 @@ public final class UiSelfTest {
         chk("单人 HUD 右侧无 2UP", soloRight == 0, "像素 " + soloRight);
 
         // 版式：标签行在分数行之上，两行都要有字。
-        int row1 = countInk(two, leftW, 2, 13);
-        int row2 = countInk(two, leftW, 14, 26);
+        // 窗口 = ROM 文本表的两行（docs/06 §14.4）：标签 nametable row 3 → 逻辑 y 16–23，
+        // 分数 row 4 → 24–31（FORM_TOP=34 之上，不与编队重叠）。
+        int row1 = countInk(two, leftW, 16, 24);
+        int row2 = countInk(two, leftW, 24, 32);
         chk("HUD 第一行（标签）有字", row1 > 20, "像素 " + row1);
         chk("HUD 第二行（分数）有字", row2 > 20, "像素 " + row2);
 
@@ -337,7 +339,7 @@ public final class UiSelfTest {
         int steps = (int) Math.round(seconds * 60);
         for (int i = 0; i < steps; i++) w.step(1.0 / 60, Input.none());
         BufferedImage img = renderWith(w, false);
-        return countInkRange(img, 0, Tuning.WORLD_W * Theme.SCALE / 4, 0, 13 * Theme.SCALE);
+        return countInkRange(img, 0, Tuning.WORLD_W * Theme.SCALE / 4, 16 * Theme.SCALE, 24 * Theme.SCALE);
     }
 
     /** 双人模式跑一秒后的画面（此时 1P 在场）。 */
@@ -490,7 +492,7 @@ public final class UiSelfTest {
         String label = "HI-SCORE";
         int w = NesFont.width(label);
         int left = Tuning.WORLD_W / 2 - w / 2;
-        int top = 10 - NesFont.GLYPH;            // Renderer 的 HUD_LABEL_Y 基线为 10
+        int top = 24 - NesFont.GLYPH;            // Renderer 的 HUD_LABEL_Y 基线 24（docs/06 §14.4：nametable row 3）
         int expect = 0;
         for (int i = 0; i < label.length(); i++) {
             expect += NesTiles.fillCount(NesFont.tileFor(label.charAt(i)));

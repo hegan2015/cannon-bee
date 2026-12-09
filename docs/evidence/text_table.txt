@@ -1,0 +1,34 @@
+# 文本布局表（自动生成，勿手改）
+# ROM: assets/galaxian_nes.nes
+# 记录格式: 2A <row> <col> <原始ASCII>；哨兵 2A FF FF
+# 命令: python3 tools/extract_text_table.py > docs/evidence/text_table.txt
+# CHR 内偏移区间: 0x1583-0x17FD（26 条）；同一表被搬到 RAM $0400+ 后使用
+
+# CHR 为 PPU $0000-$1FFF 的 8KB ROM，故 PPU 地址 = CHR 偏移本身
+CHRoff    PPU       VRAM      row  col  解码文本
+$1583    $1583    $22A8    21   8    <90><91><92><93><94><95><96><97><98>
+$158F    $158F    $2348    26   8    <90><91><92><93><94><95><96><97><98>
+$159B    $159B    $2062    3    2    1UP
+$15A1    $15A1    $2069    3    9    HI-SCORE
+$15AC    $15AC    $2074    3    20   2UP
+$15B2    $15B2    $20E1    7    1    MISSION<D3> DESTROY ALIENS
+$15CC    $15CC    $2123    9    3    WE ARE THE GALAXIANS
+$15E3    $15E3    $2181    12   1    - SCORE ADVANCE TABLE -
+$1711    $1711    $2209    16   9    1 PLAYER
+$171C    $171C    $2249    18   9    2 PLAYERS
+$1728    $1728    $2302    24   2    (c)1979 1983 NAMCO LTD\
+$1740    $1740    $2343    26   3    ALL RIGHTS RESERVED
+$1756    $1756    $2249    18   9    PLAYER 1
+$1761    $1761    $2249    18   9    PLAYER 2
+$176C    $176C    $2288    20   8    GAME  OVER
+$1779    $1779    $228A    20   10   READY
+$1781    $1781    $228A    20   10   PAUSE
+$1789    $1789    $2230    17   16   150
+$178F    $178F    $2230    17   16   200
+$1795    $1795    $2230    17   16   300
+$179B    $179B    $2230    17   16   800
+$17A1    $17A1    $2227    17   7    60           <D0><D1><D2>
+$17B4    $17B4    $2267    19   7    50       100 <D0><D1><D2>
+$17C7    $17C7    $22A7    21   7    40        80 <D0><D1><D2>
+$17DA    $17DA    $22E7    23   7    30        60 <D0><D1><D2>
+$17ED    $17ED    $2062    3    2    2UP

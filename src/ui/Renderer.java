@@ -33,14 +33,19 @@ public final class Renderer {
      * HUD 两行文字的基线：上行为标签（1UP / HI-SCORE / 2UP），下行为分数。
      *
      * <p>NES 字模高 8 逻辑像素，{@link #text} 把基线视作最后一行，
-     * 故标签实际占第 2–9 行、分数占第 18–25 行，都在 {@code FORM_TOP} 以上。
+     * 故标签实际占第 16–23 行、分数占第 24–31 行，都在 {@code FORM_TOP} 以上。
+     *
+     * <p><b>行号来自 ROM 自己的文本布局表</b>（docs/06 §14：CHR `0x1583-0x17FD`，
+     * 记录格式 `2A row col tile…`）：row 3 同时挂着 col 2 "1UP"、col 9 "HI-SCORE"、
+     * col 20 "2UP"——三点同排 ⇒ 标签行就是 nametable row 3，分数在其下一行 row 4。
+     * NES 可视区有顶行 −8 偏移，故 row 3 占逻辑 y 16–23（基线 24）、row 4 占 24–31。
      *
      * <p>放在这里而不是 {@link Tuning}：那是规则常量的家（碰撞、速度、计分），
      * 而这两个数纯粹是版式，只影响绘制。两者都必须 &lt; {@link Tuning#FORM_TOP}，
      * 否则会压到编队最上排——和 {@code UiSelfTest.hudDoesNotOverlapFormation} 是同一个约束。
      */
-    private static final int HUD_LABEL_Y = 10;
-    private static final int HUD_SCORE_Y = 26;
+    private static final int HUD_LABEL_Y = 24;
+    private static final int HUD_SCORE_Y = 32;
 
     /**
      * 是否叠加 CRT 扫描线。
@@ -175,12 +180,14 @@ public final class Renderer {
      * 0x5B 按 tile=ASCII-48 指向 tile 43（一道横杠），故是 {@code HI-SCORE}
      * 而非 {@code HIGH SCORE}（docs/06-rom-findings.md §4）。
      *
-     * <p><b>三段式版式的依据是街机版</b>（probe-galaxian.asm:913-923 开局写 "1UP" 并
-     * 请求打印高分标签、:2256-225D 两位玩家的分数基点、:21F8 最高分基点）：
-     * 1UP 在左、HI-SCORE 居中、2UP 在右，且<b>标签在上、分数在下</b>——
-     * 原版 1UP 标签占角色 RAM 行 24–26（x≈40–56），其分数行 28（x≈224 侧另有
-     * 玩家二基点），即标签行比分数行靠上一格。
-     * 注意街机反汇编只支撑<b>版式</b>，NES 的 tile/内存布局与它无对应关系。
+     * <p><b>三段式版式现在有 NES ROM 铁证</b>（docs/06-rom-findings.md §14：CHR
+     * `0x1583-0x17FD` 的文本布局表，记录 `2A row col tile…`）：row 3 同时挂着
+     * col 2 "1UP"、col 9 "HI-SCORE"、col 20 "2UP" ⇒ 三标签同一行、左中右排布，
+     * 分数在下一行 row 4。因此本文件只按 NES 的 row 3/row 4 定位，不再引用街机版。
+     *
+     * <p>街机版依据已废弃为「仅作旁证」：probe-galaxian.asm:913-923 / :2256-225D
+     * 也给出 1UP 左、HI-SCORE 中、2UP 右且标签在分数之上，但街机是角色 RAM 行 24–28，
+     * 与 NES nametable 行号无对应关系，故不作为坐标来源。
      *
      * <p>原版 HUD 没有任何波次数字，这里也不显示：波次只在开局过场用大字提示一次。
      *

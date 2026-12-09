@@ -39,6 +39,10 @@ legacy/
 # 例外：ROM→素材的可复现提取路径，必须入库
 !tools/gen_nes_tiles.py
 !tools/render_chr.py
+# OAM dump 自洽性校验器：是 docs/06 §13 结论的可复现判据，必须入库
+!tools/check_oam_dump.py
+# CHR 文本布局表抽取器：docs/06 §14 的复现命令与 docs/evidence/text_table.txt 的生成器
+!tools/extract_text_table.py
 
 # 系统与编辑器
 .DS_Store
