@@ -1,0 +1,98 @@
+# 运行时 OAM 取证（自动生成，勿手改）
+# 产出者：tools/oracle/gen_external_oam_evidence.py
+# 采集端：上游 InfoNES 核心（Apache-2.0）+ 本地 headless 系统层，
+#         见 tools/oracle/build.sh 与 tools/oracle/headless.cpp。
+#         CPU/PPU/APU/mapper 为上游代码未改；本地只写系统钩子。
+# ROM assets/galaxian_nes.nes md5 1c2621cbed52235816642fec6bffbca1
+# 命令：.tmp/oracle/nesdump assets/galaxian_nes.nes --frames <N> --pad 300:08,320:00
+#
+# 【边界声明，勿越界引用】
+#  1) 本文件不裁定精灵页归属。上游 core 报 PPU_R0=0x90，按 NES 标准
+#     bit3=SP / bit4=BG 应为 SP=$0000、BG=$1000；而 docs/06 与记忆记
+#     为「$2000=0x90 → 精灵基址 $1000」。两者相反，须另行取证。
+#  2) 运行时 $3F00 组1 = 0F 30 11 27，Theme.NES_PALETTE 组1 = 0F 16 11 27，
+#     该差异未验证，不得据此改 Theme。
+#  3) 结论只到「tile 编号与四联块结构」这一层，不含造型语义配对。
+#
+# 与 docs/evidence/play_state.txt（自研核 .tmp/nes_vm.py 产出）
+# 是两套独立实现，tile 编号一致即构成交叉确认。
+
+# PPU_R0=88 PPU_R1=1E PPU_R2=80 scanline=243
+PPU_R0=0x90 的解读存在争议，见上方边界声明第 1 条。
+
+== 逐帧精灵 tile 集合（变化即动画）==
+  f200    活跃=28  tiles=2E 2F 32
+  f500    活跃=25  tiles=30 32
+  f800    活跃=29  tiles=30 32 58 59 5A 5B
+  f1100   活跃=29  tiles=10 30 32
+  f1400   活跃=29  tiles=30 32 54 55 56 57
+  f1700   活跃=29  tiles=10 30 32
+  f2000   活跃=29  tiles=30 32 50 51 52 53
+
+== 逐条精灵记录（含 2x2 手拼 16x16 四联块的帧）==
+-- f=2000 四联块 1 处 --
+  tile=0x51 #12 y=61 x=DF attr=C3 pal=3 unused=0 Hhflip Vvflip pri=0
+  tile=0x53 #13 y=61 x=E7 attr=C3 pal=3 unused=0 Hhflip Vvflip pri=0
+  tile=0x50 #14 y=69 x=DF attr=C3 pal=3 unused=0 Hhflip Vvflip pri=0
+  tile=0x52 #15 y=69 x=E7 attr=C3 pal=3 unused=0 Hhflip Vvflip pri=0
+  tile=0x30 #32 y=C8 x=7C attr=00 pal=0 unused=0 -hflip -vflip pri=0
+  tile=0x32 #40 y=85 x=5E attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #41 y=7C x=49 attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #42 y=73 x=A2 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #43 y=6A x=38 attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #44 y=61 x=E7 attr=E0 pal=0 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #45 y=58 x=05 attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #46 y=4F x=0D attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #47 y=46 x=1A attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #48 y=3D x=0E attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #49 y=34 x=62 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #50 y=2B x=38 attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #51 y=22 x=51 attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #52 y=19 x=BC attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #53 y=10 x=0B attr=E0 pal=0 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #54 y=DF x=76 attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #55 y=D6 x=EE attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #56 y=CD x=CD attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #57 y=C4 x=E1 attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #58 y=BB x=A3 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #59 y=B2 x=53 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #60 y=A9 x=16 attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #61 y=A0 x=FD attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #62 y=97 x=4E attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #63 y=8E x=C3 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+
+-- f=1400 四联块 1 处 --
+  tile=0x57 #12 y=49 x=E4 attr=83 pal=3 unused=0 -hflip Vvflip pri=0
+  tile=0x55 #13 y=49 x=EC attr=83 pal=3 unused=0 -hflip Vvflip pri=0
+  tile=0x56 #14 y=51 x=E4 attr=83 pal=3 unused=0 -hflip Vvflip pri=0
+  tile=0x54 #15 y=51 x=EC attr=83 pal=3 unused=0 -hflip Vvflip pri=0
+  tile=0x30 #32 y=C8 x=7C attr=00 pal=0 unused=0 -hflip -vflip pri=0
+  tile=0x32 #40 y=31 x=DF attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #41 y=28 x=CA attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #42 y=1F x=A3 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #43 y=16 x=39 attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #44 y=0D x=E8 attr=E0 pal=0 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #45 y=DC x=07 attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #46 y=D3 x=8F attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #47 y=CA x=9C attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #48 y=C1 x=90 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #49 y=B8 x=E4 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #50 y=AF x=3A attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #51 y=A6 x=53 attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #52 y=9D x=BE attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #53 y=94 x=0D attr=E0 pal=0 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #54 y=8B x=F7 attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #55 y=82 x=6F attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #56 y=79 x=4E attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #57 y=70 x=62 attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #58 y=67 x=A4 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #59 y=5E x=54 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #60 y=55 x=17 attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #61 y=4C x=FE attr=E1 pal=1 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #62 y=43 x=CF attr=E2 pal=2 unused=0 Hhflip Vvflip pri=1
+  tile=0x32 #63 y=3A x=44 attr=E3 pal=3 unused=0 Hhflip Vvflip pri=1
+
+== PPU $3F00-$3F1F（运行时 palette，未裁定与静态表的差异）==
+  3F00: 0F 16 30 2C 0F 16 11 27 0F 23 11 27 0F 1A 11 27
+  3F10: 0F 30 11 27 0F 16 11 27 0F 23 11 27 0F 1A 11 27
+

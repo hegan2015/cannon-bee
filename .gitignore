@@ -47,6 +47,13 @@ legacy/
 !tools/verify_theme_palette.py
 # 已接入 run.sh --test，属构建依赖（钉住 CHR 双半页非镜像 / 字模映射 / 造型 tile 所在页）
 !tools/verify_chr_pages.py
+# 外部独立 oracle：上游 InfoNES 核心的 headless 构建脚本 + 系统层 + 许可证。
+# 是 docs/06 §16 运行时取证的复现路径（CPU/PPU/APU 全为上游代码，本地仅系统钩子）
+!tools/oracle/
+!tools/oracle/build.sh
+!tools/oracle/headless.cpp
+!tools/oracle/LICENSE.InfoNES
+!tools/oracle/gen_external_oam_evidence.py
 
 # 系统与编辑器
 .DS_Store
