@@ -81,8 +81,16 @@ cannon-bee/
 ├── README.md                本文件
 ├── assets/galaxian_nes.nes  取证用 ROM 原件（供 tools/ 复现提取）
 ├── tools/
-│   ├── gen_nes_tiles.py     ROM CHR → src/ui/NesTiles.java（可复现生成）
-│   └── render_chr.py        CHR 位图转储，人工核对 tile 形状
+│   ├── gen_nes_tiles.py       ROM CHR → src/ui/NesTiles.java（可复现生成）
+│   ├── render_chr.py          CHR 位图转储，人工核对 tile 形状（`--sp` 取精灵页）
+│   ├── check_oam_dump.py      docs/evidence/play_state.txt 的自洽校验（docs/06 §13）
+│   ├── extract_text_table.py  ROM 文本布局表抽取器（docs/06 §14）
+│   ├── verify_theme_palette.py Theme.NES_PALETTE == ROM 0x01B4 起 32 字节
+│   └── verify_chr_pages.py    CHR 双半页/字模映射一致性（docs/06 §15.6）
+│                              ↑ 两个 verify_* 由 `./run.sh --test` 自动调用；
+│                                其余四个（gen_nes_tiles / render_chr /
+│                                check_oam_dump / extract_text_table）
+│                                是文档结论的复现命令，需手工执行
 ├── docs/
 │   ├── 01-requirements.md   需求与验收标准
 │   ├── 02-prototype.md      交互原型说明
@@ -103,7 +111,7 @@ cannon-bee/
 
 ## 6. 自测
 
-`./run.sh --test` 跑四组无头自测，任何一条失败都会以非 0 退出：
+`./run.sh --test` 跑五组无头自测，任何一条失败都会以非 0 退出：
 
 | 组 | 内容 | 断言数 |
 | --- | --- | --- |
@@ -111,17 +119,26 @@ cannon-bee/
 | 渲染 `ui.UiSelfTest` | 离屏渲染像素断言（HUD 不压编队、配色可区分、暂停变暗、扫描线、F1 叠层不改状态、CHR 字模端到端墨量等） | 28 |
 | 音频 `audio.AudioSelfTest` | 采样库渲染断言（44.1kHz/16-bit、非静音、无溢出、峰值合规、可复现） | 8 |
 | ROM 常量一致性 `tools/verify_theme_palette.py` | `Theme.NES_PALETTE` 32 个调色板索引 == ROM 文件 `0x01C4` 起逐字节（源文件实时解析，非复制值） | 1 组 |
+| CHR 双半页一致性 `tools/verify_chr_pages.py` | CHR 文件偏移、`$0000`/`$1000` 两半页非镜像、字模 `tile = ASCII − 48` 两页一致、造型 tile 墨点与 docs/06 §15.6 表一致（A3/A4/A5 为反面对照） | 20 |
 
 ```
 PASS 220 / FAIL 0
 UI PASS 28 / FAIL 0
 AUDIO PASS 8 / FAIL 0
 RESULT: PASS  8x4 共 32 个调色板索引逐字节一致（源文件实时解析）
+PASS 20 / FAIL 0  [CHR 双半页]
 ```
 
 第四组是 `tools/verify_theme_palette.py`：从 ROM 文件直接取 `0x01C4`（PRG+`0x1B4`）
 起的 32 字节，与 `src/ui/Theme.java` 里**实时解析**出的 `NES_PALETTE` 逐字节比对。
 它把 ROM 证据钉进构建流程——手改常量、换 ROM 都会立刻失败（已做负测试验证判据有效）。
+
+第五组 `tools/verify_chr_pages.py` 沿用同一纪律：CHR 的 512 枚 tile 里，
+前 256 枚（PPU `$0000` 背景页）与后 256 枚（PPU `$1000` 精灵页）**不是镜像**
+（188/256 枚不同），而运行时 OAM 用的正是精灵页。此前多轮取证只在背景页做统计，
+导致 docs/06 §15.3 的结论「从错误的页推出」——该组把分页事实、字模映射与造型 tile
+墨点一并钉住。已做三组负测试（SP 页抹成 BG 镜像 / tile 43 横杠被抹 / 头 PRG 块数改 0）
+均触发 FAIL 且非 0 退出，证明判据不是空判据。
 
 ---
 
@@ -151,7 +168,13 @@ RESULT: PASS  8x4 共 32 个调色板索引逐字节一致（源文件实时解�
 - **蜜蜂/旗舰/炮台造型仍是手绘**，不是 ROM 原图。已两次穷举检索证明 CHR 区
   （PPU `$0000–$1FFF`，即文件 `0x4010` 起的 8192 B / 512 tile；注意 **不是**
   `$2000–$3FFF`，那是 nametable 区）不存在可与固定造型区分配对的 tile，
-  全部命中落在 ASCII 文本页（`tile = ASCII − 48`）。要拿到真值仍需运行时 dump
+  全部命中落在 ASCII 文本页（`tile = ASCII − 48`）。
+  这 8KB 分两个 4KB 半页且**不是镜像**（188/256 枚不同）：前 4KB = 背景页 `$0000`、
+  后 4KB = 精灵页 `$1000`，OAM 里的 tile 号对应文件内 **`+256`**。
+  造型 tile 已按 `docs/evidence/play_state.txt` 的实测配对（含 hflip/vflip）
+  在**精灵页**重查，仍无封闭轮廓（`4D-50` 上半 8×16 是整片纯色填充），负结论不变（docs/06 §15.6）。
+  复查命令：`python3 tools/render_chr.py 69 97 /tmp/sp.png 4 --sp`（`hi` 是开区间，取 97 才含末块 tile `0x60`）。
+  要拿到真值仍需运行时 dump
   shadow OAM（本 ROM 有两个源页：`$4014<=#$00` → `$0000–$00FF`，
   `$4014<=#$02` → `$0200–$02FF`，见 docs/06 §8）或人工比对实机截图。
 - **关卡数 / 编队随关变化 / 计分数值未照 ROM 改动**：7 条文本流指纹反查全为伪命中

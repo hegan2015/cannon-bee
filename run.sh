@@ -35,6 +35,9 @@ case "${1:-}" in
     echo
     echo "=== ROM 常量一致性自测 ==="
     python3 tools/verify_theme_palette.py
+    echo
+    echo "=== CHR 双半页一致性自测 ==="
+    python3 tools/verify_chr_pages.py
     ;;
   --sound)
     build

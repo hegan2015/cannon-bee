@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
 """把 NES 小蜜蜂.nes 的 CHR 渲染成带 tile 编号的放大图，用于人工判定造型归属。
 
-用法：python3 tools/render_chr.py <lo> <hi> <out.png> [scale]
-配色不是原版 RGB（原版调色板表在 PRG+0x01B4，取值待核实），
-这里用四色高亮是为了看清「同一造型的不同色槽 / 不同帧」。
+用法：python3 tools/render_chr.py <lo> <hi> <out.png> [scale] [--sp]
+      --sp 表示按「精灵页」取图（CHR 第二个 4KB，即 PPU $1000-$1FFF），
+      此时 lo/hi 是**精灵页内**的 tile 号，图上标注的也是该页号（OAM 里直接可见的号）。
+      不加 --sp 则取「背景页」（PPU $0000-$0FFF）。
+原版调色板表在 PRG+0x01B4，其 8x4 索引值已由自研 6502 核运行 ROM 后读回
+$3F00-$3F1F 逐字节确证（docs/06 §15.1），并落地为 Theme.NES_PALETTE，
+由 tools/verify_theme_palette.py 在 ./run.sh --test 第四组中校验。
+但**索引->RGB 的标准换算表本仓库未内置**（联网取表失败），故本脚本仍不做
+原版配色还原，改用四色高亮，只为看清「同一造型的不同色槽 / 不同帧」。
+
+CHR 偏移 = 16 + d[4]*16384 = 0x4010（头 `01 01 00 00` = 1×16KB PRG + 1×8KB CHR）。
+两个 4KB 半页**不是镜像**（188/256 枚不同），由 tools/verify_chr_pages.py B1 钉住。
 """
 import struct
 import sys
@@ -41,11 +50,15 @@ def png(path, px, w, h):
 
 
 def main():
-    lo, hi, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
-    scale = int(sys.argv[4]) if len(sys.argv) > 4 else 6
+    argv = [a for a in sys.argv[1:] if a != '--sp']
+    sp = '--sp' in sys.argv[1:]          # 取第二个 4KB（PPU $1000 精灵页）
+    lo, hi, out = int(argv[0]), int(argv[1]), argv[2]
+    scale = int(argv[3]) if len(argv) > 3 else 6
 
     d = open(ROM, 'rb').read()
     chr_ = d[16 + d[4] * 16384:]
+    if sp:
+        chr_ = chr_[4096:]               # 背景页 $0000-$0FFF / 精灵页 $1000-$1FFF
 
     per = 16
     n = hi - lo
